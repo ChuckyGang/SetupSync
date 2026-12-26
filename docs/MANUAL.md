@@ -1,0 +1,132 @@
+# SetupSync - short manual
+
+SetupSync keeps the installed software the same on several Amigas. One machine is the
+**template**. What it has is stored in a drawer on a server, the **master**, and the other
+machines get it from there. Each machine keeps its own screenmodes, drivers and network.
+
+Only the system partition (`SYS:`) is synced. Programs on `Work:` or other partitions are not.
+
+**This is a test version. Have a backup of every machine you use it on.**
+
+## What you need
+
+* AmigaOS 3.1 or later, any CPU.
+* A drawer that all machines can reach, for example on a NAS. Mount it first (SMB or
+  similar), so that a path such as `NAS:SetupSync/OS31` works.
+* One master drawer **for each AmigaOS version**.
+* The machines' clocks should be right.
+
+Copy `SetupSync` and `SetupSync.info` to the system partition and start it from its icon.
+Its own files are in `SYS:S/SetupSync`.
+
+## 1. Set up the template
+
+The template is an installation with everything all machines shall have, and nothing that
+only one machine needs. An emulated Amiga is a good choice.
+
+1. Install AmigaOS and the software everybody shall have. Leave out graphics card, sound
+   card and network drivers: they come later, on the machines that need them.
+2. Start SetupSync and press **Settings...**
+   * **Name**: a name for this machine, for example `Template`.
+   * **Master**: the drawer on the server.
+   * The ticked groups (screenmodes, network, CPU libraries ...) are kept per machine.
+     The defaults are fine.
+   * Press **Save**.
+3. Press **Ground...** This is the *ground install*: ALL files of the partition are copied
+   to the master as revision 1. New machines start with it.
+
+**Passwords** in the network settings of the template are copied to the master too.
+Everybody who can read that drawer can read them.
+
+**Ground...** on a master that is in use starts it over at revision 1. Do this only when
+you want to begin again.
+
+## 2. Make a new machine
+
+Do this on the template, or on any machine that can reach the master.
+
+1. Make a partition for the new machine, format it, and leave it empty.
+2. Press **New machine**. Choose the partition and give the machine a name of its own.
+3. If the master has later revisions you are asked:
+   * **Catch up all**: the ground install and everything that came later.
+   * **Ground only**: the later things come with Update on that machine.
+4. Make the partition bootable (or add it to your boot menu) and start from it.
+
+An Amiga that is installed already can join as well: press **Settings...** there, enter a
+name and the same master, then **Update...** It must have the same AmigaOS version. Look
+through the list with care the first time.
+
+## 3. Install what only this machine needs
+
+1. Start the new machine and press **Check**: it should say 0 to publish, 0 to fetch.
+2. Install its graphics card software, sound, network and so on. Restart.
+3. Press **Create diff...** SetupSync finds everything that was installed since. In the list:
+   * a **tick** means it is taken, a drawer with all that is in it;
+   * a **+** on a drawer means only what is ticked in it;
+   * a **double click on the +** takes ALL files in that drawer, also later ones.
+4. Press **Go on...** and choose:
+   * **Ignore pack**: this machine keeps these files for itself. Nothing is copied.
+   * **Install pack**: the same, and a copy is saved on the master under a name such as
+     `RTG`. Other machines get it with **Install pack...**
+5. Press **Check** again: 0 to publish.
+
+You can press **Create diff...** again whenever you have installed more of this kind.
+
+## 4. Every day: Publish and Update
+
+* You installed something that **all** machines shall have: press **Publish...** on that
+  machine. Look through the list, untick what the others shall not have, write a comment.
+* On the other machines: press **Update...**, look through the list, press Update.
+* **Check** only looks and tells how much there is each way.
+
+Update first if another machine has published: only then can you publish. If files of the
+system were changed, restart the Amiga.
+
+A **?** in the list means the file was changed on this machine and on the master. Click it
+to choose which one to keep. Without an answer it is left alone.
+
+Startup files (`User-Startup`, `Startup-Sequence`) are not copied whole: only lines that were
+added, changed or removed are sent. Lines for one machine only go between these two:
+
+    ;NOSYNC
+    Run >NIL: MyOwnTool
+    ;ENDNOSYNC
+
+## 5. Something went wrong: Roll back
+
+1. Press **Roll back...** and choose the revision you want back.
+2. Look through the list of what will change and press **Go on...**
+3. Choose:
+   * **Only this machine**: the master stays as it is; Update brings the newer things again.
+   * **All machines**: the master goes back too, and the others follow at their next Update.
+
+This also removes software that was installed on this very machine, if it was published.
+Ignore packs, install packs and things you never published are left alone. Nothing is lost
+on the master: you can go forward to a newer revision again.
+
+Restart before you roll back programs that have been running, or a drawer in use may stay
+behind, empty.
+
+## The other buttons
+
+| Button | Use |
+|---|---|
+| Settings... > Never touch... | Files and drawers this machine never syncs. Untick something from the ignore pack to sync it again |
+| Install pack... | Install a pack from the master, or delete one from the master |
+| Master... | Take files out of the master without deleting them on any machine |
+| System... | Work on another partition than the one you started from |
+| History | All revisions of the master |
+| Stop | Stops what is running. If an update was interrupted, SetupSync offers to finish it or take it back |
+
+`SetupSync HELP` in a Shell lists the commands: everything can be done there as well.
+`SetupSync UNDO` takes back the last thing SetupSync did on this machine.
+
+## Other languages
+
+The program uses a catalog if there is one for your language. To make one, see
+`Catalogs/README.txt`.
+
+## When you report a problem
+
+Tell which AmigaOS version, CPU and server you use, what you pressed, and the text in the
+window. Do not send your master drawer: it holds your whole system, passwords included.

@@ -1,0 +1,1457 @@
+## SetupSync.cd - all texts that can be translated (CatComp/FlexCat format).
+##
+## Append new messages at the END: the numbers must stay as they are.
+## Keep every % placeholder, the "|" between buttons and the \n line breaks.
+## The words a user types in the Shell (Y, N, DELETE, YES, command names) stay English.
+##
+#language english
+#version 1
+#name SetupSync
+;
+;----------------------------------------------------------------------
+; the main window
+;----------------------------------------------------------------------
+;
+MSG_WARNING
+Warning: 
+;
+MSG_ERROR
+ERROR: 
+;
+MSG_FILES
+%s: %lu files, %s  %s
+;
+MSG_STOPPED
+Stopped
+;
+MSG_FAILED_SEE_ABOVE
+Failed, see above
+;
+MSG_READY
+Ready
+;
+MSG_STOPPED_2
+STOPPED
+;
+MSG_DONE
+DONE
+;
+MSG_NOT_DONE_SEE_ABOVE
+NOT DONE, see above
+;
+MSG_STOPPED_3
+STOPPED\n\n%s
+;
+MSG_DONE_2
+DONE\n\n%s
+;
+MSG_NOT_DONE
+NOT DONE\n\n%s
+;
+MSG_OK
+OK
+;
+MSG_MACHINE
+Machine: %s%s%s
+;
+MSG_THIS_MACHINE_HAS_NO_NAME_YET
+This machine has no name yet: see Settings
+;
+MSG_SYSTEM_WORKBENCH
+System: %s  Workbench %ld.%ld
+;
+MSG_SYSTEM
+System: %s
+;
+MSG_MASTER
+Master: %s
+;
+MSG_NONE_YET_SEE_SETTINGS
+none yet, see Settings
+;
+MSG_REVISION_NOT_COMPARED_WITH_THIS
+Revision: not compared with this ground install yet, the master %ld
+;
+MSG_REVISION_THIS_MACHINE_THE
+Revision: this machine %lu, the master %ld
+;
+MSG_REVISION_THIS_MACHINE
+Revision: this machine %lu
+;
+MSG_REVISION_NEVER_SYNCED
+Revision: never synced
+;
+MSG_UPDATE_INTERRUPTED
+  UPDATE INTERRUPTED
+;
+MSG_UNDO_INTERRUPTED
+  UNDO INTERRUPTED
+;
+MSG_ERROR_THE_SETTINGS_IN_S
+ERROR: the settings in S/SetupSync/Machine cannot be read. Machine.old may hold an older copy.
+;
+MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR
+Press Settings first: a name for this machine, and where the master is.
+;
+MSG_THERE_IS_NO_DRAWER
+There is no drawer\n%s
+;
+MSG_MAKE_IT_CANCEL
+Make it|Cancel
+;
+MSG_CANNOT_MAKE
+Cannot make\n%s
+;
+MSG_PARTITION
+Partition:
+;
+MSG_NAME
+Name:
+;
+MSG_DESCRIPTION
+Description:
+;
+MSG_MASTER_2
+Master:
+;
+MSG_PICK
+Pick...
+;
+MSG_NEVER_TOUCH
+Never touch...
+;
+MSG_CANCEL
+Cancel
+;
+MSG_SAVE
+Save
+;
+MSG_THE_SCREEN_IS_TOO_SMALL_FOR
+The screen is too small for this window with its font.\nUse a smaller screen font, or the Shell: SetupSync %s
+;
+MSG_A_NEW_MACHINE_ON_AN_EMPTY
+A new machine, on an empty partition
+;
+MSG_THIS_MACHINE
+This machine
+;
+MSG_DO_NOT_SYNC_THESE_THIS_MACHINE
+Do NOT sync these (this machine keeps its own):
+;
+MSG_THE_MASTER
+The master
+;
+MSG_THE_EMPTY_PARTITION
+The empty partition
+;
+MSG_WHICH_PARTITION
+Which partition?%s
+;
+MSG_THE_NAME_NEEDS_1_TO_31
+The name needs 1 to 31 characters, without / and :%s
+;
+MSG_WHERE_IS_THE_MASTER_A_DRAWER_ON
+Where is the master? A drawer on the server,\none for each AmigaOS version.%s
+;
+MSG_CANNOT_WRITE_THE_SETTINGS_IN
+Cannot write the settings in\n%s
+;
+MSG_THE_SETTINGS_ARE_SAVED
+The settings are saved.
+;
+MSG_SAME
+same
+;
+MSG_NEW
+new
+;
+MSG_CHANGED
+changed
+;
+MSG_ATTRIBUTES
+attributes
+;
+MSG_DELETED
+deleted
+;
+MSG_NEW_MACHINES_ONLY_CHANGED
+new machines only, changed
+;
+MSG_NEW_MACHINES_ONLY
+new machines only
+;
+MSG_NEW_MACHINES_ONLY_GONE
+new machines only, gone
+;
+MSG_CHANGED_ON_BOTH
+changed on both
+;
+MSG_NAME_TOO_LONG_FOR_THIS_DISK
+name too long for this disk
+;
+MSG_THE_LAST_UPDATE_OF_WAS
+The last update of %s was interrupted.\nIt must be finished or taken back first.
+;
+MSG_FINISH_IT_TAKE_IT_BACK_NOT_NOW
+Finish it|Take it back|Not now
+;
+MSG_AN_UNDO_ON_WAS_INTERRUPTED_IT
+An undo on %s was interrupted.\nIt must be finished first.
+;
+MSG_FINISH_IT_NOT_NOW
+Finish it|Not now
+;
+MSG_WORKING
+Working
+;
+MSG_THE_UPDATE_IS_FINISHED_FAILED
+The update is finished, %ld failed
+;
+MSG_THE_UPDATE_WAS_TAKEN_BACK
+The update was taken back
+;
+MSG_TICK_THE_INSTALL_PACKS_TO
+Tick the install packs to delete first.%s
+;
+MSG_INSTALL_PACKS
+%ld install packs
+;
+MSG_DELETE_FROM_THE_MASTER_NO
+Delete from the master:\n%s\n\nNo machine can install it any more. Machines that\nhave it keep its files, and go on ignoring them.\nThis cannot be undone.
+;
+MSG_DELETE_CANCEL
+Delete|Cancel
+;
+MSG_DELETING
+Deleting
+;
+MSG_THE_INSTALL_PACK_WAS_NOT
+The install pack %s was not deleted.\nThe main window says why.
+;
+MSG_CANNOT_READ_THE_INSTALL_PACKS
+Cannot read the install packs on\n%s
+;
+MSG_ON_THIS_MACHINE
+on this machine
+;
+MSG_ON_THIS_MACHINE_AN_OLDER
+on this machine, an older version
+;
+MSG_TICK_THE_INSTALL_PACKS_THIS
+Tick the install packs this machine shall have.
+;
+MSG_DELETE
+Delete...
+;
+MSG_INSTALL_PACKS_2
+Install packs
+;
+MSG_INSTALL_PACKS_FOR_THE_NEW
+Install packs for the new machine
+;
+MSG_INSTALL_PACK
+Install pack %s
+;
+MSG_INSTALL
+Install
+;
+MSG_NO_INSTALL_PACK_WAS_CHOSEN_OR
+No install pack was chosen, or the master has none
+;
+MSG_THE_FILES_OF_THE_INSTALL_PACKS
+The files of the install packs replace those of %s.\nIn a Shell, SetupSync UNDO takes the last one away again.
+;
+MSG_INSTALL_CANCEL
+Install|Cancel
+;
+MSG_INSTALLING_INSTALL_PACKS
+Installing install packs
+;
+MSG_RESTART_THE_AMIGA_BEFORE_YOU_GO
+RESTART THE AMIGA before you go on: libraries and drivers may have been replaced
+;
+MSG_CHANGED_ON_THE_MASTER_TOO
+changed on the master too
+;
+MSG_CREATE
+Create
+;
+MSG_NAME_OF_THE_INSTALL_PACK_FOR
+Name of the install pack, for example RTG
+;
+MSG_GIVE_IT_A_NAME_FOR_EXAMPLE_RTG
+Give it a name, for example RTG:\n1 to 26 characters, without / : | and pattern characters.%s
+;
+MSG_THIS_MACHINE_HAS_THE_INSTALL
+This machine has the install pack %s.\n\nIt is made again: with its files as they are now,\nand with what is ticked.
+;
+MSG_MAKE_IT_AGAIN_CANCEL
+Make it again|Cancel
+;
+MSG_THE_MASTER_HAS_AN_INSTALL_PACK
+The master has an install pack %s already, of another machine.\nTake another name, or install that one here first.
+;
+MSG_OK_CANCEL
+OK|Cancel
+;
+MSG_LOOKING_WHAT_IS_DIFFERENT
+Looking what is different
+;
+MSG_THIS_NEEDS_A_GROUND_INSTALL_ON
+This needs a ground install on the master: only that tells what was installed since
+;
+MSG_THIS_MACHINE_WAS_NEVER_COMPARED
+This machine was never compared with this master: Update first
+;
+MSG_OUT_OF_MEMORY
+Out of memory
+;
+MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST
+Not enough memory for the list. The Shell command needs less: SetupSync IGNORE
+;
+MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST_2
+Not enough memory for the list
+;
+MSG_ON_THIS_MACHINE_INSTALL_PACK
+On this machine: install pack %s
+;
+MSG_NOTHING_NEW_ALL_THIS_MACHINE
+Nothing new: all this machine has is on the master or ignored
+;
+MSG_NOTHING_NEW_WAS_FOUND_IF
+Nothing new was found.%s\n\nIf software in an install pack was updated: make the\npack again, with its files as they are now.
+;
+MSG_LOOK_THROUGH_THE_LIST
+Look through the list
+;
+MSG_WHAT_THIS_MACHINE_HAS_AND_THE
+What this machine has and the master does not
+;
+MSG_NOTHING_IS_TICKED
+Nothing is ticked.%s
+;
+MSG_WHAT_SHALL_BE_DONE_WITH_THE
+What shall be done with the %s that are ticked?\n\nIgnore pack: this machine keeps them for itself.\nThey are not synced any more. Nothing is copied.\n\nInstall pack: the same, and a copy is saved on the\nmaster. You can install it on other machines.
+;
+MSG_IGNORE_PACK_INSTALL_PACK_BACK
+Ignore pack|Install pack|Back to the list
+;
+MSG_TOO_MANY_WHOLE_DRAWERS_AT_ONCE
+Too many whole drawers at once. Nothing was changed
+;
+MSG_STEP_1_OF_2_SENDING
+Step 1 of 2: sending
+;
+MSG_WRITING_THE_IGNORE_PACK
+Writing the ignore pack
+;
+MSG_CALLED_OFF_NOTHING_WAS_CHANGED
+Called off, nothing was changed
+;
+MSG_LOOKING_FOR_CHANGES
+Looking for changes
+;
+MSG_LOOKING_AT_ALL_FILES
+Looking at all files
+;
+MSG_PREPARING
+Preparing
+;
+MSG_COMPARING_WITH_THAT_REVISION
+Comparing with that revision
+;
+MSG_THE_MASTER_KNOWS_ANOTHER
+The master knows another machine called %s. Give this one its own name
+;
+MSG_CANNOT_WRITE_TO
+Cannot write to %s
+;
+MSG_THE_MASTER_IS_EMPTY_PUBLISH
+The master is empty: publish from one machine first
+;
+MSG_THE_MASTER_HAS_REVISION_THIS
+The master has revision %ld, this machine %lu. Update first, then publish
+;
+MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST_3
+Not enough memory for the list. The Shell command needs less: SetupSync %s
+;
+MSG_NAMES_ARE_TOO_LONG_FOR_THIS
+%lu names are too long for this disk (30 characters) and are left out
+;
+MSG_CANNOT_BE_READ_HERE_AND_ARE
+%lu cannot be read here and are left alone
+;
+MSG_TO_PUBLISH_TO_FETCH_SETTINGS
+%lu to publish, %lu to fetch, %lu settings that are asked about, %lu changed on both sides
+;
+MSG_CHANGED_ON_BOTH_SIDES_ARE_NOT
+%lu changed on both sides are not in the list: Update settles them
+;
+MSG_NOTHING_TO_FETCH
+Nothing to fetch
+;
+MSG_NOTHING_TO_PUBLISH
+Nothing to publish
+;
+MSG_ROLLING_BACK_CHANGES_THIS
+Rolling back changes this
+;
+MSG_THIS_IS_INSTALLED_ON_THE_NEW
+This is installed on the new machine
+;
+MSG_THIS_COMES_FROM_THE_MASTER
+This comes from the master
+;
+MSG_THE_GROUND_INSTALL_A_NEW_MASTER
+The ground install: a new master with all this
+;
+MSG_THIS_IS_SENT_TO_THE_MASTER
+This is sent to the master
+;
+MSG_UPDATE
+Update
+;
+MSG_PUBLISH
+Publish
+;
+MSG_BACK_TO_THE_LIST_CANCEL
+Back to the list|Cancel
+;
+MSG_ARE_NOT_TICKED_NEW_MACHINES
+%s are not ticked: new machines will not have them.
+;
+MSG_GO_ON_BACK_TO_THE_LIST
+Go on|Back to the list
+;
+MSG_CAREFUL_FILES_AND_DRAWERS_WILL
+CAREFUL: %s files and drawers will be DELETED here.\nIs that right?
+;
+MSG_CAREFUL_FILES_AND_DRAWERS_WILL_2
+CAREFUL: %s files and drawers will be DELETED\non the other machines. Is that right?
+;
+MSG_DELETE_THEM_BACK_TO_THE_LIST
+Delete them|Back to the list
+;
+MSG_CANNOT_SAVE_WHAT_MUST_NEVER_BE
+Cannot save what must never be touched
+;
+MSG_ROLL_BACK_TO_REVISION_ONLY_THIS
+Roll back to revision %s:\n\nOnly this machine: the master stays as it is,\nand Update brings the newer things again.\n\nAll machines: the master goes back too, and the\nothers follow the next time they Update.
+;
+MSG_ONLY_THIS_MACHINE_ALL_MACHINES
+Only this machine|All machines|Cancel
+;
+MSG_STEP_1_OF_2_FETCHING
+Step 1 of 2: fetching
+;
+MSG_NOW_THE_CHANGES_SINCE_THE
+Now the changes since the ground install
+;
+MSG_THE_GROUND_INSTALL_IS_ON_BUT
+The ground install is on %s, but not all changes since. Choose it with System... and press Update
+;
+MSG_FILES_OF_THE_SYSTEM_WERE
+Files of the system were changed: RESTART THE AMIGA before you go on
+;
+MSG_THE_INSTALLATION_IS_ON_BUT_NOT
+The installation is on %s, but not all install packs. Choose it with System... and press Install pack
+;
+MSG_IS_READY_ADD_IT_TO
+%s is ready. Add it to MultiBootSwitch.cfg (or make it bootable), then install there what it needs (graphics card, network, CPU libraries) and press Create diff: it finds what that was
+;
+MSG_FAILED_SEE_ABOVE_THEY_ARE_TRIED
+%ld failed, see above. They are tried again with the next Update
+;
+MSG_LOOKING_AT_THE_MASTER
+Looking at the master
+;
+MSG_THE_GROUND_INSTALL_IS_ALL_OF
+The ground install is ALL of %s: new machines start\nwith it, and every later change builds on it. Do this\non the template, not on a machine with its own drivers.\n\nPasswords in the network settings are on the master too.
+;
+MSG_GO_ON_CANCEL
+Go on|Cancel
+;
+MSG_THE_MASTER_IS_NOT_EMPTY_IT
+The master is not empty. It STARTS OVER at revision 1.\nThe old revisions are kept beside it (Old-...).\n\n%s and the other machines keep their files. They are\ncompared anew with their next Update.
+;
+MSG_START_OVER_CANCEL
+Start over|Cancel
+;
+MSG_REVISION
+Revision %ld
+;
+MSG_THERE_IS_NO_OLDER_REVISION_ON
+There is no older revision on the master to go back to.%s
+;
+MSG_ROLL_BACK_MAKE_THIS_MACHINE_AS
+Roll back: make this machine as it was in
+;
+MSG_WHAT_CAME_LATER_GOES_ALSO_WHAT
+What came later goes, also what you installed here and published.
+;
+MSG_THERE_IS_NO_OLDER_REVISION
+There is no older revision %s.
+;
+MSG_LOOKING_AT_THE_PARTITION
+Looking at the partition
+;
+MSG_CANNOT_FIND
+Cannot find %s
+;
+MSG_THE_MASTER_IS_AT_REVISION_CATCH
+The master is at revision %s.\n\nCatch up all: the ground install, then every change since\nGround only: Update fetches the changes later
+;
+MSG_CATCH_UP_ALL_GROUND_ONLY_CANCEL
+Catch up all|Ground only|Cancel
+;
+MSG_THERE_IS_NO_MASTER_YET_SEE
+There is no master yet, see Settings.
+;
+MSG_READING_THE_MASTER
+Reading the master
+;
+MSG_THE_MASTER_IS_EMPTY
+The master is empty
+;
+MSG_WHICH_SYSTEM_TO_WORK_ON
+Which system to work on
+;
+MSG_CANNOT_FIND_2
+Cannot find\n%s
+;
+MSG_KEEPS_THE_INSTALLED_SOFTWARE
+%s (%s)\n\nKeeps the installed software the same\non several Amigas, through a master.\n\n%s
+;
+MSG_TAKEN_OUT
+taken out
+;
+MSG_READING_THE_MASTER_S_LIST
+Reading the master's list
+;
+MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST_4
+Not enough memory for the list. In a Shell: SetupSync TAKEOUT=<what>
+;
+MSG_UNTICKED_NO_MACHINE_GETS_IT
+Unticked: no machine gets it from the master. None loses it.
+;
+MSG_THIS_IS_ON_THE_MASTER
+This is on the master
+;
+MSG_CHECK
+Check
+;
+MSG_PUBLISH_2
+Publish...
+;
+MSG_UPDATE_2
+Update...
+;
+MSG_ROLL_BACK
+Roll back...
+;
+MSG_SETTINGS
+Settings...
+;
+MSG_CREATE_DIFF
+Create diff...
+;
+MSG_INSTALL_PACK_2
+Install pack...
+;
+MSG_NEW_MACHINE
+New machine
+;
+MSG_GROUND
+Ground...
+;
+MSG_MASTER_3
+Master...
+;
+MSG_SYSTEM_2
+System...
+;
+MSG_HISTORY
+History
+;
+MSG_ABOUT
+About
+;
+MSG_STOP
+Stop
+;
+;----------------------------------------------------------------------
+; the lists
+;----------------------------------------------------------------------
+;
+MSG_TOO_MANY_AT_ONCE_PRESS_OK_FIRST
+Too many at once%s. Press OK first.
+;
+MSG_HOLDS_THE_STARTUP_FILES_AND
+%s holds the startup files, and those go line by line.\nIt stays "+": only what is ticked in it.
+;
+MSG_CHANGED_ON_BOTH_LEFT_ALONE
+changed on both: left alone
+;
+MSG_CHANGED_ON_BOTH_MINE_STAYS
+changed on both: mine stays
+;
+MSG_CHANGED_ON_BOTH_THE_MASTER_S
+changed on both: the master's
+;
+MSG_CHANGED_ON_BOTH_BOTH_ARE_KEPT
+changed on both: both are kept
+;
+MSG_NOTHING_IS_LEFT_THAT_HAS
+Nothing%s is left that has changed on both sides.
+;
+MSG_IN_HAVE
+%ld in %.80s\nhave
+;
+MSG_WHOLE_LIST_FILES_HAVE
+WHOLE LIST: %ld files\nhave
+;
+MSG_CHANGED_ON_THIS_MACHINE_AND_ON
+%s changed on this machine and on the master.\n\nLeave alone: ask again next time\nKeep mine: the next Publish sends it to the master\nTake the master's: mine is replaced (Undo brings it back)\nKeep both: mine gets "-mine" after its name
+;
+MSG_LEAVE_ALONE_KEEP_MINE_TAKE_THE
+Leave alone|Keep mine|Take the master's|Keep both|Cancel
+;
+MSG_ANSWER_FOR_THE_WHOLE_LIST_OR
+Answer for the whole list, or only for\n%s ?
+;
+MSG_WHOLE_LIST_ONLY_THIS_CANCEL
+Whole list|Only this|Cancel
+;
+MSG_TICK_THE_DRAWER_ABOVE_IT
+%s\nTick the drawer above it instead.
+;
+MSG_IS_COVERED_BY_THE_DRAWER_IT_IS
+%s\nis covered by the drawer it is in, or by a pattern.\nUntick that instead.
+;
+MSG_CANNOT_BE_ADDED_THE_LIST_IS
+%s\ncannot be added: the list is full, or the path too long.
+;
+MSG_NEVER_AGAIN_NOT_ASKED_ABOUT
+%s\n\nNever again: not asked about this change any more\nBlock these lines: ;NOSYNC is put around them in this machine's file.\nThey are never sent or changed, also when you edit them later
+;
+MSG_NEVER_AGAIN_BLOCK_THESE_LINES
+Never again|Block these lines|Cancel
+;
+MSG_NEVER_SYNC_THE_LINES_OF_ON_THIS
+Never sync the lines of\n%s\non this machine?
+;
+MSG_NEVER_ASK_AGAIN_ABOUT_ANY_OF
+Never ask again about any of these lines%s?
+;
+MSG_NEVER_ASK_AGAIN_ABOUT_THIS
+Never ask again about this change?\n%s
+;
+MSG_NEVER_AGAIN_CANCEL
+Never again|Cancel
+;
+MSG_NEVER_SYNC_THE_DRAWER_AND_ALL
+Never sync the drawer\n%s\nand all in it, on this machine?\n\nMachine settings can change that again.
+;
+MSG_NEVER_SYNC_ON_THIS_MACHINE
+Never sync\n%s\non this machine?\n\nMachine settings can change that again.
+;
+MSG_NEVER_TOUCH_IT_CANCEL
+Never touch it|Cancel
+;
+MSG_CANNOT_BE_ADDED_THE_LIST_IS_2
+%s\ncannot be added: the list is full, the path too long,\nor the name has pattern characters.
+;
+MSG_OLD_DIFFERENCES_IN_THE_STARTUP
+%s old differences in the startup files are left as they are.\n\nMeant to be so: only new changes are shown from now on\nAsk again: they are shown next time too
+;
+MSG_MEANT_TO_BE_SO_ASK_AGAIN_BACK
+Meant to be so|Ask again|Back to the list
+;
+MSG_YOU_UNTICKED_ONLY_THIS_TIME
+You unticked %s.\n\nOnly this time: shown again next time\nNever again: this machine never sends, gets or\ndeletes them (Settings, Never touch)
+;
+MSG_ONLY_THIS_TIME_NEVER_AGAIN_BACK
+Only this time|Never again|Back to the list
+;
+MSG_CANNOT_BE_REMEMBERED_THE_LIST
+%s cannot be remembered: the list is full, the path too long,\nor the name has pattern characters. Left out only this time.
+;
+MSG_ONLY_WHAT_IS_TICKED_IN_IT
++ = only what is ticked in it. Double-click the +: ALL files in that drawer.
+;
+MSG_LINES_IN_STARTUP_FILES
+Lines in startup files
+;
+MSG_OF_TICKED
+%lu of %lu ticked, %s
+;
+MSG_DELETED_2
+, %lu deleted
+;
+MSG_CHANGED_ON_BOTH_SIDES
+, %lu changed on both sides
+;
+MSG_ON_THE_LIST
+%ld on the list
+;
+MSG_NOT_ENOUGH_MEMORY_TO_SHOW
+Not enough memory to show everything
+;
+MSG_IN_THE_IGNORE_PACK
+in the ignore pack
+;
+MSG_SYNCED_AGAIN
+synced again
+;
+MSG_INSTALL_PACK_3
+install pack %s
+;
+MSG_SOMETHING_IN_IT_IS_IGNORED
+something in it is ignored
+;
+MSG_NEVER_SYNCED_ON_ANY_MACHINE
+never synced, on any machine
+;
+MSG_NOT_SYNCED_SEE_THE_SETTINGS
+not synced, see the settings
+;
+MSG_ASKED_ABOUT
+asked about
+;
+MSG_BLOCKED_WITH_NOSYNC
+blocked with ;NOSYNC
+;
+MSG_NEVER_TOUCHED_FROM_NOW_ON
+never touched from now on
+;
+MSG_ALL_FILES_IN_IT_ALSO_LATER_ONES
+ALL files in it, also later ones
+;
+MSG_CHANGED_ON_BOTH_DELETED
+changed on both: deleted
+;
+MSG_CHOOSE_A_DRAWER_OR_TYPE_ITS
+Choose a drawer, or type its path above. A new one is made if you wish.
+;
+MSG_TICKED_NEVER_SENT_REPLACED_OR
+Ticked: never sent, replaced or deleted on this machine. Untick to sync it.
+;
+MSG_COMMENT_ABOVE_UNTICKED_LEFT_OUT
+Comment above. Unticked: left out, now or for good (you are asked).
+;
+MSG_UNTICKED_LEFT_OUT_CHANGED_ON
+Unticked: left out. ? = changed on both sides: click it, or Both...
+;
+MSG_UNTICKED_LEFT_OUT_NOW_OR_FOR
+Unticked: left out, now or for good (you are asked).
+;
+MSG_OPEN_ALL
+Open all
+;
+MSG_ALL
+All
+;
+MSG_NONE
+None
+;
+MSG_BOTH
+Both...
+;
+MSG_NEVER
+Never...
+;
+MSG_NEVER_TOUCH_THESE
+Never touch these
+;
+MSG_WHAT_YOU_UNTICKED_IS_NOT
+What you unticked is not ignored any more:\nPublish will offer it to all machines.%s
+;
+MSG_GO_ON_LEAVE_IT_IGNORED
+Go on|Leave it ignored
+;
+MSG_THE_IGNORE_PACK_COULD_NOT_BE
+The ignore pack could not be written.%s\nIt is as it was before.
+;
+;----------------------------------------------------------------------
+; the Shell
+;----------------------------------------------------------------------
+;
+MSG_HERE_MASTER
+! %-10s %s (here %s, master %s)\n
+;
+MSG_THE_FILE_LIST_IS_MISSING_OR
+The file list %s is missing or damaged
+;
+MSG_IT_WAS
+It was
+;
+MSG_FOUND
+%lu found (%s)
+;
+MSG_CHANGES_OF_THEM_DELETIONS
+%lu changes (%s), %lu of them deletions
+;
+MSG_STARTER_FILES
+, %lu starter files
+;
+MSG_LEFT_OUT
+, %lu left out
+;
+MSG_TO_BE_ASKED_FOR_NAME_THEM_IN
+ (%lu to be asked for: name them in ONLY)
+;
+MSG_CHANGED_ON_BOTH_SIDES_SEE
+, %lu changed on both sides (see CONFLICT)
+;
+MSG_CHANGED_ON_BOTH_SIDES_UPDATE
+, %lu changed on both sides (Update settles them)
+;
+MSG_THAT_ARE_MANY_DELETIONS_IF_IT
+That are many deletions. If it is right, add MANYDELETES
+;
+MSG_CAREFUL_MANY_FILES_WILL_BE
+CAREFUL: many files will be deleted %s.\n
+;
+MSG_ON_THE_OTHER_MACHINES
+on the other machines
+;
+MSG_HERE
+here
+;
+MSG_TYPE_DELETE_TO_GO_ON_N_TO_STOP
+Type DELETE to go on, N to stop, or what to leave out: 
+;
+MSG_GO_ON_Y_N_OR_WHAT_TO_LEAVE_OUT
+Go on? Y, N, or what to leave out: 
+;
+MSG_NOBODY_TO_ASK_USE_YES_OR
+Nobody to ask: use YES, or PREVIEW to look only
+;
+MSG_CANCELLED_NOTHING_WAS_CHANGED
+%s cancelled, nothing was changed\n
+;
+MSG_TOO_MANY
+Too many\n
+;
+MSG_THERE_IS_NO_GROUP_SETUPSYNC
+There is no group %s. SetupSync SETUP shows them
+;
+MSG_A_MACHINE_S_NAME_HAS_1_TO_31
+A machine's name has 1 to 31 characters, without / and :
+;
+MSG_THE_PATH_OF_THE_MASTER_IS_TOO
+The path of the master is too long
+;
+MSG_CANNOT_ADD_TOO_LONG_OR_TOO_MANY
+Cannot add %s (too long, or too many)
+;
+MSG_IS_NOT_ON_THE_LIST
+%s is not on the list
+;
+MSG_MACHINE_DESCRIPTION_MASTER
+Machine:      %s\nDescription:  %s\nMaster:       %s\nWorkbench:    
+;
+MSG_SYNCED
+synced
+;
+MSG_NOT_SYNCED
+not synced
+;
+MSG_NEVER_TOUCHED
+\nNever touched:\n
+;
+MSG_NOTHING_MORE
+  (nothing more)\n
+;
+MSG_VERSION
+%-26s  version %ld
+;
+MSG_HERE_VERSION
+, here version %lu
+;
+MSG_DEPLOY_NEEDS_TO_PARTITION
+DEPLOY needs TO=<partition>
+;
+MSG_SYS_IS_NEEDED
+SYS= is needed
+;
+MSG_THE_MACHINE_S_SETTINGS_IN
+The machine's settings in %s cannot be read; an older copy may be in Machine.old
+;
+MSG_GIVE_THIS_MACHINE_A_NAME
+Give this machine a name: SetupSync SETUP MACHINE=<name>
+;
+MSG_CANNOT_WRITE_THE_SETTINGS_IN_2
+Cannot write the settings in %s
+;
+MSG_AN_UNDO_WAS_INTERRUPTED
+An undo was interrupted: SetupSync UNDO finishes it
+;
+MSG_NOTHING_TO_FINISH
+Nothing to finish
+;
+MSG_THERE_IS_NO_UPDATE_TO_TAKE_BACK
+There is no update to take back
+;
+MSG_NOTHING_WAS_TAKEN_BACK
+Nothing was taken back
+;
+MSG_NO_MASTER_YET_SETUPSYNC_SETUP
+No master yet: SetupSync SETUP MACHINE=<name> MASTER=<directory>
+;
+MSG_TAKEOUT_OR_PUTBACK_ONE_AT_A
+TAKEOUT or PUTBACK, one at a time
+;
+MSG_THIS_MACHINE_HAS_NO_NAME_YET_2
+This machine has no name yet: SetupSync SETUP MACHINE=<name>
+;
+MSG_ARE_TAKEN_OUT_OF_THE_MASTER
+are taken out of the master
+;
+MSG_ARE_PUT_BACK
+are put back
+;
+MSG_CANNOT_READ_THE_INSTALL_PACKS_2
+Cannot read the install packs on the master
+;
+MSG_THERE_IS_NO_INSTALL_PACK_ON_THE
+There is no install pack on the master\n
+;
+MSG_INSTALL_PACKS_DO_NOT_GO_WITH
+Install packs do not go with DATA=
+;
+MSG_THERE_IS_NO_INSTALL_PACK_ON_THE_2
+There is no install pack %s on the master
+;
+MSG_DIFF_IGNORE_OR_PACK_ONE_AT_A
+DIFF, IGNORE or PACK, one at a time
+;
+MSG_THE_MASTER_KNOWS_ANOTHER_2
+The master knows another machine called %s. Give this one its own name (SETUP MACHINE=<name>)
+;
+MSG_CONFLICT_MUST_BE_SKIP_MINE
+CONFLICT must be SKIP, MINE, MASTER or BOTH
+;
+MSG_THIS_MACHINE_REVISION_MASTER
+This machine: revision %lu   Master: revision %ld\n
+;
+MSG_TO_PUBLISH_TO_FETCH_SETTINGS_2
+%lu to publish, %lu to fetch, %lu settings that are asked about, %lu changed on both sides, %lu unreadable\n
+;
+MSG_THE_MASTER_HAS_A_NEWER_REVISION
+The master has a newer revision. Update first
+;
+MSG_NOW_THE_CHANGES_SINCE_THE_2
+Now the changes since the ground install\n
+;
+MSG_THE_GROUND_INSTALL_IS_THERE_THE
+The ground install is there, the changes since are not. SetupSync UPDATE SYS=%s fetches them
+;
+MSG_THE_INSTALLATION_IS_THERE_BUT
+The installation is there, but not all install packs: SetupSync INSTALLPACK=<names> SYS=%s
+;
+MSG_IS_READY_ADD_IT_TO_2
+%s is ready. Add it to MultiBootSwitch.cfg (or make it bootable), then install\nwhat only this machine needs: graphics card, network, CPU libraries.\n
+;
+MSG_SETUPSYNC_BAD_ARGUMENTS_TRY
+SetupSync: bad arguments, try SetupSync ?\n
+;
+;----------------------------------------------------------------------
+; messages, sync.c
+;----------------------------------------------------------------------
+;
+MSG_A_DEPLOY_WAS_INTERRUPTED_THERE
+A deploy was interrupted there. SetupSync RESUME SYS=%s finishes it
+;
+MSG_CANNOT_READ
+Cannot read %s
+;
+MSG_IS_NOT_EMPTY_IS_THERE_DEPLOY
+%s is not empty (%s is there). DEPLOY only fills an empty partition
+;
+MSG_WAS_SYNCED_BEFORE_IT_HAS_A
+%s was synced before (it has a %s)
+;
+MSG_THE_FILE_LIST_CANNOT_BE_READ
+The file list %s cannot be read
+;
+MSG_THIS_IS_WORKBENCH_BUT_THE
+This is Workbench %ld, but the master is for Workbench %ld
+;
+MSG_CANNOT_TELL_THE_WORKBENCH
+Cannot tell the Workbench version of %s (no Libs/version.library)
+;
+MSG_CANNOT_MOVE_THE_DRAWER
+Cannot move the drawer SetupSync-Data of %s to S/SetupSync. It says what is ignored, so nothing is synced
+;
+MSG_CANNOT_MAKE_2
+Cannot make %s
+;
+MSG_THE_LAST_UPDATE_WAS_INTERRUPTED
+The last update was interrupted. SetupSync RESUME finishes it, SetupSync UNDO takes it back
+;
+MSG_AN_UNDO_WAS_INTERRUPTED_2
+An undo was interrupted. SetupSync UNDO finishes it
+;
+MSG_A_LIST_IN_KITS_CANNOT_BE_READ
+A list in %s/Kits cannot be read: nothing is synced, because what is in that install pack would be sent
+;
+MSG_CANNOT_FIND_THE_MASTER
+Cannot find the master %s
+;
+MSG_THE_MASTER_HAS_NO_REVISION
+The master has no revision %ld
+;
+MSG_THERE_IS_NO_GROUND_INSTALL_ON
+There is no ground install on this master. Make one on the template first
+;
+MSG_THE_MASTER_WAS_STARTED_OVER
+The master was started over with a ground install: this machine is compared with it as if for the first time
+;
+MSG_THIS_MACHINE_IS_AT_REVISION_BUT
+This machine is at revision %lu but the master only at %ld: is it the right master?
+;
+MSG_CANNOT_WRITE_A_FILE_LIST_DISK
+Cannot write a file list (disk full?)
+;
+MSG_STOPPED_OR_WRITING_TO_THE
+Stopped, or writing to the master failed (disk full?)
+;
+MSG_CHANGED_OR_COULD_NOT_BE_READ
+%s changed or could not be read meanwhile; it is left for next time
+;
+MSG_THIS_MACHINE_IS_AT_REVISION_THE
+This machine is at revision %lu, the master at %ld. Update first
+;
+MSG_CANNOT_WRITE_TO_THE_MASTER
+Cannot write to the master
+;
+MSG_ANOTHER_MACHINE_HAS_PUBLISHED
+Another machine has published just now. Update first
+;
+MSG_CANNOT_START_WRITING
+Cannot start writing
+;
+MSG_WRITING_FAILED_DISK_FULL
+Writing failed (disk full?)
+;
+MSG_STEP_2_OF_2_CHECKING
+Step 2 of 2: checking
+;
+MSG_THE_LOCK_ON_THE_MASTER_WAS
+The lock on the master was taken over by another machine; nothing was published
+;
+MSG_CANNOT_FINISH_REVISION
+Cannot finish revision %lu
+;
+MSG_THE_GROUND_INSTALL_IS_ON_THE
+The ground install is on the master: revision 1, %lu files and drawers
+;
+MSG_PUBLISHED_REVISION_CHANGES
+Published revision %lu: %lu changes
+;
+MSG_CANNOT_WRITE_THE_PLAN_DISK_FULL
+Cannot write the plan (disk full?)
+;
+MSG_CANNOT_BE_READ
+%s cannot be read
+;
+MSG_CANNOT_WRITE_ITS_NEW_VERSION
+%s: cannot write its new version
+;
+MSG_CANNOT_MAKE_A_DIRECTORY_IN
+Cannot make a directory in %s
+;
+MSG_CANNOT_START_WRITING_TO
+Cannot start writing to %s
+;
+MSG_NOTHING_TO_CHANGE_THIS_MACHINE
+Nothing to change; this machine is at revision %ld
+;
+MSG_NOTHING_WAS_CHANGED_ON_THIS
+Nothing was changed on this machine
+;
+MSG_STEP_2_OF_2_INSTALLING
+Step 2 of 2: installing
+;
+MSG_THIS_MACHINE_IS_AT_REVISION
+This machine is at revision %ld: %lu changes, %ld failed
+;
+MSG_CANNOT_START_WRITING_IN
+Cannot start writing in %s
+;
+MSG_THE_LINES_ARE_BLOCKED_WITH
+The lines are blocked with ;NOSYNC (Undo takes that back)
+;
+MSG_THE_LINES_COULD_NOT_BE_BLOCKED
+The lines could not be blocked: put ;NOSYNC and ;ENDNOSYNC around them by hand
+;
+MSG_ANOTHER_MACHINE_HAS_PUBLISHED_2
+Another machine has published just now. Look again
+;
+MSG_THE_FILE_LIST_IS_DAMAGED
+The file list %s is damaged
+;
+MSG_NOTHING_CHANGED_ON_THE_MASTER
+Nothing changed on the master
+;
+MSG_THE_LOCK_ON_THE_MASTER_WAS_2
+The lock on the master was taken over by another machine; nothing was changed
+;
+MSG_THE_MASTER_IS_AT_REVISION_TAKEN
+The master is at revision %lu: %lu taken out or put back. Nothing was deleted on any machine
+;
+MSG_CANNOT_WRITE_TO_THE_MASTER_2
+Cannot write to the master; nothing was changed
+;
+MSG_CANNOT_ROLL_THE_MASTER_BACK
+Cannot roll the master back; nothing was changed
+;
+MSG_THE_MASTER_IS_AT_REVISION_NOW
+The master is at revision %ld now, the same as revision %ld. The other machines follow with their next Update
+;
+MSG_CANNOT_DELETE_THE_INSTALL_PACK
+Cannot delete the install pack %s: is another machine using it?
+;
+MSG_THE_INSTALL_PACK_IS_DELETED
+The install pack %s is deleted from the master. Machines that have it keep its files and go on ignoring them
+;
+MSG_SOME_OF_ITS_FILES_ARE_LEFT_IN
+Some of its files are left in %s
+;
+MSG_THE_INSTALL_PACK_IN_CANNOT_BE
+The install pack in %s cannot be read
+;
+MSG_CANNOT_WRITE_IN
+Cannot write in %s
+;
+MSG_INSTALL_PACKS_NEED_THE_USUAL
+Install packs need the usual place of S/SetupSync, not DATA=
+;
+MSG_TOO_MANY_PACKS_ON_THIS_MACHINE
+Too many packs on this machine
+;
+MSG_CANNOT_WRITE
+Cannot write %s
+;
+MSG_NOTHING_NEW_TO_IGNORE
+Nothing new to ignore
+;
+MSG_THIS_MACHINE_IGNORES_MORE_FILES
+This machine ignores %lu more files and drawers now, and the startup lines that were ticked. Nothing was copied to the master
+;
+MSG_NOT_ALL_COULD_BE_SET_UP_CREATE
+Not all could be set up. Create the diff again: it shows what is left
+;
+MSG_AN_INSTALL_PACK_S_NAME_HAS_1_TO
+An install pack's name has 1 to %ld characters, without / : and pattern characters
+;
+MSG_TOO_MANY_INSTALL_PACKS_ON_THIS
+Too many install packs on this machine
+;
+MSG_THE_MASTER_HAS_AN_INSTALL_PACK_2
+The master has an install pack %s already, which is not on this machine. Take another name, or install that one first
+;
+MSG_THE_MASTER_HAS_VERSION_OF_THE
+The master has version %ld of the install pack %s, this machine %lu. Install it first, then make it again
+;
+MSG_NOTHING_WOULD_BE_IN_THE_INSTALL
+Nothing would be in the install pack %s
+;
+MSG_THE_LOCK_ON_THE_MASTER_WAS_3
+The lock on the master was taken over by another machine; no install pack was made
+;
+MSG_CANNOT_FINISH_THE_INSTALL_PACK
+Cannot finish the install pack
+;
+MSG_THE_INSTALL_PACK_VERSION_IS_ON
+The install pack %s, version %lu, is on the master: %lu files and drawers. They are not synced any more
+;
+MSG_THE_INSTALL_PACK_IS_ON_THE
+The install pack %s is on the master, but not all is set up here. Press Install pack and choose it: that finishes it
+;
+MSG_THE_NAME_IS_TOO_LONG_FOR_THIS
+%s: the name is too long for this disk, left out
+;
+MSG_IS_NOT_IN_THE_INSTALL_PACK_ANY
+%s is not in the install pack any more, but was changed here: it stays
+;
+MSG_CANNOT_PUT_THE_INSTALL_PACK_S
+%s: cannot put the install pack's lines in
+;
+MSG_IS_NEVER_TOUCHED_ON_THIS
+%s is never touched on this machine (Settings): left out
+;
+MSG_THE_LIST_OF_THE_INSTALL_PACK_IS
+The list of the install pack %s is damaged
+;
+MSG_INSTALLING_THE_PACK
+Installing the pack
+;
+MSG_THE_INSTALL_PACK_VERSION_IS_ON_2
+The install pack %s, version %ld, is on this machine: %lu changes, %ld failed
+;
+MSG_THE_INSTALL_PACK_WAS_NOT_2
+The install pack %s was not installed
+;
+;----------------------------------------------------------------------
+; messages, apply.c
+;----------------------------------------------------------------------
+;
+MSG_THE_PLAN_IN_CANNOT_BE_READ
+The plan in %s cannot be read
+;
+MSG_THE_DRAWER_IS_NOT_EMPTY
+the drawer is not empty
+;
+MSG_CHANGED_SINCE_IT_WAS_LOOKED_AT
+changed since it was looked at, left alone
+;
+MSG_SOMETHING_ELSE_IS_THERE_NOW
+something else is there now, left alone
+;
+MSG_THE_PLAN_IN_IS_DAMAGED
+The plan in %s is damaged
+;
+MSG_THE_INSTALL_PACK_S_LIST_CANNOT
+The install pack's list cannot be written: stopped there. RESUME tries again, UNDO takes it back
+;
+MSG_CANNOT_SAVE_THE_STATE_OF_THIS
+Cannot save the state of this sync
+;
+MSG_CHANGED_SINCE_THE_UPDATE_LEFT
+changed since the update, left alone (UNDO FORCE takes it back)
+;
+MSG_THE_DRAWER_IS_NOT_EMPTY_LEFT
+the drawer is not empty, left alone
+;
+MSG_THIS_EMPTY_DRAWER_IS_IN_USE_AN
+this empty drawer is in use (an assign?) and stays. Delete it after a restart
+;
+MSG_CANNOT_START_THE_UNDO_IN
+Cannot start the undo in %s
+;
+MSG_WERE_LEFT_AS_THEY_ARE
+%lu were left as they are
+;
+MSG_BEFORE_ITS_FIRST_SYNC
+before its first sync
+;
+MSG_THIS_WOULD_DELETE_THE_WHOLE
+This would delete the whole installation.\n
+;
+MSG_IGNORE_PACK
+%s ignore pack, %s\n\n
+;
+MSG_WHAT_WAS_ADDED_TO_THE
+What was added to the
+;
+MSG_THE
+The
+;
+MSG_MAKING_THE_INSTALL_PACK_IT
+Making the install pack %s, %s\n(it stays on the master)\n\n
+;
+MSG_ITS_FILES_STAY_HERE_BUT_ARE_NOT
+Its files stay here, but are NOT ignored any more:\nPublish would offer them to all machines.\n
+;
+MSG_THE_INSTALL_PACK
+The install pack %s, %s\n\n
+;
+MSG_A_CHANGE_IN_THE_STARTUP_FILES
+A change in the startup files, %s\n\n
+;
+MSG_THE_UPDATE_OF_THIS_MACHINE_GOES
+The update of %s\nThis machine goes from revision %lu back to %s.\n\n
+;
+MSG_FILES_THAT_CAME_WITH_IT_ARE
+%lu files that came with it are deleted.\n
+;
+MSG_FILES_GET_THEIR_OLD_VERSION
+%lu files get their old version back.\n
+;
+MSG_FILES_THAT_WERE_DELETED_COME
+%lu files that were deleted come back.\n
+;
+MSG_STARTUP_FILES_GET_THEIR_OLD
+%lu startup files get their old lines back.\n
+;
+MSG_WHAT_YOU_INSTALLED_HERE
+\nWhat you installed here yourself stays, and the\nmaster is not changed.
+;
+MSG_WHAT_WAS_ADDED_TO_THE_IGNORE
+What was added to the ignore pack was taken back
+;
+MSG_THE_IGNORE_PACK_WAS_TAKEN_BACK
+The ignore pack was taken back. Its files are not ignored any more: Create diff makes it again
+;
+MSG_THE_INSTALL_PACK_WAS_TAKEN_BACK
+The install pack %s was taken back on this machine
+;
+MSG_THE_CHANGE_IN_THE_STARTUP_FILES
+The change in the startup files was taken back
+;
+MSG_THE_UPDATE_WAS_TAKEN_BACK_THIS
+The update was taken back: this machine is as before its first sync
+;
+MSG_THE_UPDATE_WAS_TAKEN_BACK_THIS_2
+The update was taken back: this machine is at revision %lu again
+;
+;----------------------------------------------------------------------
+; messages, master.c
+;----------------------------------------------------------------------
+;
+MSG_REVISION_IS_GOOD_FILES_CHECKED
+Revision %lu is good, %lu files checked
+;
+MSG_THE_MASTER_IS_IN_USE_BY_IF_THAT
+The master is in use by %s. If that machine is not publishing now: SetupSync UNLOCK
+;
+MSG_ANOTHER_MACHINE_STARTED_TO
+Another machine started to publish at the same moment
+;
+MSG_CANNOT_BRING_THE_OLD_MASTER
+Cannot bring the old master back: rename %s to Revs
+;
+MSG_THE_MASTER_IS_WHAT_IT_WAS
+The master is what it was before the ground install
+;
+MSG_CANNOT_PUT_THE_OLD_MASTER_ASIDE
+Cannot put the old master aside
+;
+MSG_THE_OLD_MASTER_IS_STILL_CALLED
+The old master is still called Revs.old on the server
+;
+;----------------------------------------------------------------------
+; messages, lines.c
+;----------------------------------------------------------------------
+;
+MSG_THE_WHOLE_FILE
+The whole file
+;
+MSG_NO_PLACE_FOUND_DO_IT_BY_HAND
+no place found: do it by hand
+;
+MSG_LINES
+%s: %ld -> %ld lines
+;
+MSG_DIFFERS
+differs
+;
+MSG_LINES_2
+%ld lines %s
+;
+MSG_DIFFER
+differ
+;
+MSG_REMOVED
+removed
+;
+MSG_IS_DAMAGED_THE_STARTUP_FILES
+%s is damaged: the startup files are compared as if for the first time
+;
+MSG_IS_NOT_A_TEXT_AND_IS_LEFT_ALONE
+%s is not a text and is left alone
+;
+MSG_NOT_A_TEXT
+not a text
+;
+MSG_NOSYNC_WITHOUT_ENDNOSYNC
+%s: ;NOSYNC without ;ENDNOSYNC, everything after it stays on this machine
+;
+;----------------------------------------------------------------------
+; messages, rules.c
+;----------------------------------------------------------------------
+;
+MSG_THE_IGNORE_PACK_CANNOT_BE_READ
+The ignore pack cannot be read
+;
+MSG_CANNOT_WRITE_THE_IGNORE_PACK_IT
+Cannot write the ignore pack; it is as before
+;
+MSG_FILES_AND_DRAWERS_ARE_NOT
+%lu files and drawers are not ignored any more
+;
+;----------------------------------------------------------------------
+; messages, scan.c
+;----------------------------------------------------------------------
+;
+MSG_PATH_TOO_LONG_IN
+Path too long in %s
+;
+MSG_TWO_NAMES_THAT_DIFFER_ONLY_IN
+Two names that differ only in case in %s: %s
+;
+MSG_CANNOT_WRITE_THE_FILE_LIST_DISK
+Cannot write the file list (disk full?)
+;
+;----------------------------------------------------------------------
+; messages, state.c
+;----------------------------------------------------------------------
+;
+MSG_IS_MISSING_THE_STATE_OF_THE
+%s is missing: the state of the last sync is not complete
+;
+MSG_CANNOT_SAVE_THE_STATE_OF_THIS_2
+Cannot save the state of this sync in %s
+;
+MSG_CANNOT_REMOVE_THE_OLD_STATE_IN
+Cannot remove the old state in %s
+;
+;----------------------------------------------------------------------
+; the settings, in this order (the program counts on it)
+;----------------------------------------------------------------------
+;
+MSG_GROUP_SCREENMODES_MONITORS
+Screenmodes, monitors
+;
+MSG_GROUP_GRAPHICS_CARD_RTG
+Graphics card (RTG)
+;
+MSG_GROUP_AHI_SOUND
+AHI (sound)
+;
+MSG_GROUP_NETWORK
+Network
+;
+MSG_GROUP_CPU_LIBRARIES_MMU
+CPU libraries, MMU
+;
+MSG_GROUP_MOUNTED_DRIVES
+Mounted drives
+;
+MSG_GROUP_WHOLE_STARTUP_FILES
+Whole startup files
+;
+MSG_GROUP_PRINTER
+Printer
+;
+MSG_GROUP_FONTS_COLOURS_POINTER
+Fonts, colours, pointer
+;
+MSG_GROUP_LANGUAGE_KEYBOARD
+Language, keyboard
+;
+MSG_GROUP_CHANGED_ICONS
+Changed icons
+;
+MSG_SCAN_CANNOT_READ_THE_DIRECTORY
+Cannot read the directory
+;
+MSG_SCAN_CANNOT_READ
+Cannot read
+;
+MSG_SCAN_CANNOT_READ_THE_LINK
+Cannot read the link
+;
+MSG_SCAN_CANNOT_FIND
+Cannot find
+;
+MSG_SCAN_CANNOT_WRITE
+Cannot write
+;
+MSG_BOTH_ONE
+%.100s\nhas
+;
+MSG_GO_ON_DOTS
+Go on...

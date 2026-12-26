@@ -1,0 +1,10 @@
+obj/
+src/setupsync_strings.h
+catalogs/*/
+out/
+host/setupsync
+__pycache__/
+Disk.info
+Disk.info.uaem
+host/setupsync-faults
+host/setupsync-gui

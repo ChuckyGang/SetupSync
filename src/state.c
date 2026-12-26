@@ -1,0 +1,154 @@
+/*
+ * state.c - this machine's state at its last sync: a pair of catalogs,
+ * State/NNNNNN.base (the master then) and .local (this machine then).
+ *
+ * The highest .base with its .local counts.  A new pair gets the next
+ * number, its .local first and its .base last, and only then the older
+ * pair goes, so a crash at any point leaves one complete pair.
+ */
+#include "ss.h"
+#include "locale_support.h"
+
+BOOL ss_copyfile(const char *from, const char *to)
+{
+    PFile *a = pf_open(from, PF_READ), *b = a ? pf_open(to, PF_WRITE) : NULL;
+    UBYTE *buf = (UBYTE *)mem_alloc(16384);
+    LONG n = -1;
+    if (a && b && buf)
+        while ((n = pf_read(a, buf, 16384)) > 0)
+            if (pf_write(b, buf, n) != n) { n = -1; break; }
+    if (a) pf_close(a);
+    if (b) pf_close(b);
+    if (buf) mem_free(buf);
+    return n == 0;
+}
+
+BOOL ss_revof(const char *cat, ULONG *rev, char *id)
+{
+    SCat *c = (SCat *)mem_alloc(sizeof(SCat));
+    SHdr h;
+    BOOL ok = c && sc_open(c, cat, &h);
+    *rev = 0;
+    if (id) id[0] = 0;
+    if (ok) {
+        *rev = h.rev;
+        if (id && h.machine[0] == 1) ab_strlcpy(id, h.machine + 1, ID_LEN);
+        sc_close(c);
+    }
+    if (c) mem_free(c);
+    return ok;
+}
+
+typedef struct { char name[AB_NAMELEN]; UBYTE type; } First;
+static BOOL first_fn(void *ud, const PInfo *pi)
+{
+    First *f = (First *)ud;
+    ab_strlcpy(f->name, pi->name, sizeof(f->name));
+    f->type = pi->type;
+    return FALSE;
+}
+
+void ss_rmtree(const char *dir)
+{
+    char *p = (char *)mem_alloc(AB_PATHLEN);
+    First f;
+    if (!p) return;
+    for (;;) {
+        f.name[0] = 0;
+        if (plat_scandir(dir, first_fn, &f) || !f.name[0]) break;
+        ab_join(p, AB_PATHLEN, dir, f.name);
+        if (f.type == REC_DIR) ss_rmtree(p);
+        if (plat_exists(p) && !plat_delete(p)) break;
+    }
+    mem_free(p);
+    plat_delete(dir);
+}
+
+typedef struct { LONG text, base, local, lowbase, lowlocal; } Nums;
+static BOOL nums_fn(void *ud, const PInfo *pi)
+{
+    Nums *n = (Nums *)ud;
+    LONG v = 0, i;
+    for (i = 0; i < 6; i++) {
+        if (pi->name[i] < '0' || pi->name[i] > '9') return TRUE;
+        v = v * 10 + pi->name[i] - '0';
+    }
+    if (!ab_stricmp(pi->name + 6, ".base")) { if (v > n->base) n->base = v; if (!n->lowbase || v < n->lowbase) n->lowbase = v; }
+    if (!ab_stricmp(pi->name + 6, ".text") && v > n->text) n->text = v;
+    if (!ab_stricmp(pi->name + 6, ".local")) { if (v > n->local) n->local = v; if (!n->lowlocal || v < n->lowlocal) n->lowlocal = v; }
+    return TRUE;
+}
+
+static BOOL numbers(const char *data, char *dir, Nums *n)
+{
+    memset(n, 0, sizeof(*n));
+    ab_join(dir, AB_PATHLEN, data, SS_STATEDIR);
+    return !plat_exists(dir) || !plat_scandir(dir, nums_fn, n);
+}
+
+static void pair(const char *dir, LONG v, const char *ext, char *buf, ULONG size)
+{
+    char n[24];
+    snprintf(n, sizeof(n), "%06lu.%s", (unsigned long)v, ext);
+    ab_join(buf, size, dir, n);
+}
+
+void st_textof(const char *base, char *buf, ULONG size)
+{
+    ULONG l;
+    ab_strlcpy(buf, base, size);
+    l = strlen(buf);
+    if (l > 5) strcpy(buf + l - 4, "text");
+}
+
+LONG st_find(const char *data, char *base, char *local, ULONG size, Report *rep)
+{
+    char dir[AB_PATHLEN];
+    Nums n;
+    if (!numbers(data, dir, &n)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_READ), dir); return -1; }
+    if (!n.base) return 0;
+    pair(dir, n.base, "base", base, size);
+    pair(dir, n.base, "local", local, size);
+    if (!plat_exists(local)) {        /* never from a crash: would make files look new or deleted */
+        rep_msg(rep, RL_ERROR, GS(MSG_IS_MISSING_THE_STATE_OF_THE), local);
+        return -1;
+    }
+    return 1;
+}
+
+BOOL st_install(const char *data, const char *base, const char *local, const char *text, Report *rep)
+{
+    char dir[AB_PATHLEN], tmp[AB_PATHLEN], to[AB_PATHLEN];
+    Nums n;
+    LONG v, keep = 0;
+    BOOL ok = numbers(data, dir, &n) && plat_mkdir(dir);
+    if (ok && base) {
+        keep = (n.base > n.local ? n.base : n.local) + 1;
+        if (n.text >= keep) keep = n.text + 1;             /* never pair up with one left by a crash */
+        ab_join(tmp, sizeof(tmp), dir, "tmp");
+        if (text && plat_exists(text)) {
+            pair(dir, keep, "text", to, sizeof(to));
+            ok = ss_copyfile(text, tmp) && plat_rename(tmp, to);
+        }
+        pair(dir, keep, "local", to, sizeof(to));
+        ok = ok && ss_copyfile(local, tmp) && plat_rename(tmp, to);
+        pair(dir, keep, "base", to, sizeof(to));
+        ok = ok && ss_copyfile(base, tmp) && plat_rename(tmp, to);
+    }
+    if (!ok) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_SAVE_THE_STATE_OF_THIS_2), dir); return FALSE; }
+    /* the older ones: lowest first, .base before .local */
+    for (v = n.lowbase; v && v <= n.base; v++) {
+        pair(dir, v, "base", to, sizeof(to));
+        if (v != keep && plat_exists(to) && !plat_delete(to)) ok = FALSE;
+    }
+    for (v = n.lowlocal; ok && v && v <= n.local; v++) {
+        pair(dir, v, "local", to, sizeof(to));
+        if (v != keep && plat_exists(to)) plat_delete(to);
+    }
+    for (v = n.lowlocal ? n.lowlocal : 1; ok && v <= n.text; v++) {
+        pair(dir, v, "text", to, sizeof(to));
+        if (v != keep && plat_exists(to)) plat_delete(to);
+    }
+    if (!ok && !base) rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_REMOVE_THE_OLD_STATE_IN), dir);
+    return ok || base != NULL;
+}

@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""The window, driven by scripts without a display (host/setupsync-gui), and
+what it did checked with the command line tests' own reader.
+SHOTS=<directory> keeps screenshots."""
+import os, sys, shutil, subprocess, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import ssformat
+GUI, CLI = HERE + '/../host/setupsync-gui', HERE + '/../host/setupsync'
+CHECK, PUBLISH, UPDATE, ROLL, SETTINGS, KIT, ADDKIT, NEW, STARTER, MASTER, SYSTEM, HISTORY, ABOUT, STOP = range(1, 15)
+OPEN, ALL, NONE, CANCEL, DONE, PATH, BOTH, NEVER, COMMENT = range(402, 411)
+LEFT, RIGHT, UP, DOWN, SPACE = 257, 258, 261, 262, 32
+shots = os.environ.get('SHOTS'); W = tempfile.mkdtemp(prefix='ssg-', dir='/tmp'); N = [0]
+
+def put(p, d, t=1700000000):
+    os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(d if isinstance(d, bytes) else d.encode()); os.utime(p, (t, t))
+def get(p): return open(p, 'rb').read().decode() if os.path.exists(p) else None
+def gad(i): return ['gadid %d' % i]
+def key(k, n=1): return ['key %d' % k] * n
+def shot(n): return ['shot %s/%s.ppm' % (shots, n)] if shots else []
+def gui(m, *steps, size='640x480', ok=0):
+    s = W + '/script'; lines = [x for st in steps for x in (st if isinstance(st, list) else [st])]
+    open(s, 'w').write('\n'.join(lines + ['dump', 'quit', '']))
+    p = subprocess.run([GUI, 'SYS=' + m], capture_output=True, timeout=60, env=dict(os.environ, AMIBACKUP_GUI_HEADLESS='1',
+                       AMIBACKUP_GUI_SCRIPT=s, AMIBACKUP_GUI_SIZE=size, AMIBACKUP_ROOTS=';'.join([W + '/a', W + '/b', W + '/c', W + '/nas'])))
+    out = p.stdout.decode('latin-1') + p.stderr.decode('latin-1')
+    assert p.returncode == ok, (lines, p.returncode, out[-3500:]); return out
+def undo(m, *a): out = cli('UNDO', 'SYS=' + m, *a); assert 'taken back' in out, out
+def cli(*a): return subprocess.run([CLI, *a], capture_output=True).stdout.decode('latin-1')
+def cat(n): return {r['path']: r for r in ssformat.catalog(W + '/nas/os/Revs/r%06d.cat' % n)[1]}
+
+a, b, c = W + '/a', W + '/b', W + '/c'; os.makedirs(W + '/nas'); os.makedirs(c)
+for m in (a, b):
+    put(m + '/Libs/version.library', b'version 45.1 (1.1.2005)'); put(m + '/C/Dir', 'dir'); put(m + '/C/List', 'list'); put(m + '/Tools/Old/x', 'x')
+put(a + '/S/Startup-Sequence', 'boot'); put(a + '/S/Mine', 'mine'); put(a + '/WBStartup/Clock', 'clock'); put(a + '/Private/diary', 'secret'); put(a + '/Devs/Monitors/PAL', 'pal')
+put(a + '/T/junk', 'junk')
+
+# settings: the master is made, the box "CPU" off, a drawer never touched
+out = gui(a, shot('main_first'), gad(SETTINGS), shot('settings'), 'set 201 A', 'set 202 The first one', 'set 203 ' + W + '/nas/os', gad(224), gad(206),
+          key(DOWN, 3), shot("never"), key(SPACE), gad(DONE), gad(207), 'expect There is no drawer', 'gad Make it', 'expect settings are saved', shot('main_saved'))
+t = get(a + '/S/SetupSync/Machine')
+assert 'Name=A\n' in t and 'Sync=CPU\n' in t and 'NoSync=Network\n' in t and 'Never=Private\n' in t, t
+assert os.path.isdir(W + '/nas/os') and 'Machine: A - The first one' in out, out
+print('ok   settings')
+gui(a, gad(CHECK), 'expect DONE', shot('done'), 'gad OK')
+
+# publish: C/List unticked, Startup files and "ask" files do not go by themselves
+out = gui(a, gad(PUBLISH), shot('publish'), 'expect This is sent to the master', key(DOWN, 5), key(SPACE), shot('publish_part'), 'set %d First "try"' % COMMENT, gad(DONE), 'expect You unticked 1.', shot('unticked'), 'gad Only this time', 'expect Published revision 1', shot('main_done'))
+r = cat(1)
+assert 'C/Dir' in r and 'C/List' not in r and 'Tools/Old/x' in r and not [x for x in r if x[:3] in ('S/M', 'S/S', 'Pri', 'T/j', 'WBS') and '/' in x], sorted(r)
+assert 'Comment=First "try"' in get(W + '/nas/os/Revs/r000001.txt')
+gui(a, gad(PUBLISH), gad(CANCEL), 'expect Called off'); gui(a, gad(CHECK), 'expect 1 to publish, 0 to fetch, 2 settings')
+gui(a, gad(PUBLISH), gad(NONE), gad(DONE), 'expect Nothing is ticked', 'gad Cancel', 'expect Called off'); assert not os.path.exists(W + '/nas/os/Revs/r000002.cat')
+print('ok   publish, untick, cancel')
+
+# the second machine: a conflict answered, a file never touched from the review
+put(b + '/C/Dir', 'other dir', 1700000500); put(b + '/Only/here', 'b'); cli('SETUP', 'SYS=' + b, 'MACHINE=B', 'MASTER=' + W + '/nas/os')
+put(a + '/C/List', 'list'); put(a + '/New/one', '1'); put(a + '/New/two', '2'); put(a + '/New/three', '3'); gui(a, gad(PUBLISH), gad(DONE), 'expect Published revision 2')
+gui(b, gad(PUBLISH), 'expect Update first')
+out = gui(b, gad(UPDATE), shot('update'), 'expect This comes from the master', key(DOWN, 4), key(SPACE), shot('both'), 'expect changed on this machine and on the master', 'gad Keep both',
+          key(DOWN, 3), key(SPACE), key(DOWN), gad(NEVER), 'expect Never sync', 'gad Never touch it', shot('update_answered'), gad(DONE), 'gad Only this time', 'expect 1 old differences', 'gad Meant to be so', 'expect revision 2')
+assert get(b + '/C/Dir') == 'dir' and get(b + '/C/Dir-mine') == 'other dir', os.listdir(b + '/C')
+new = {x for x in ('one', 'two', 'three') if get(b + '/New/' + x)}; assert new == {'two'}, new
+assert 'Never=New/three' in get(b + '/S/SetupSync/Machine')
+gui(b, gad(CHECK), 'expect 3 to publish, 1 to fetch, 0 settings')
+undo(b); assert get(b + '/C/Dir') == 'other dir' and not get(b + '/New/two') and get(b + '/Only/here') == 'b'
+print('ok   update, both sides, never touch, undo')
+
+# undo with a file changed since
+gui(b, gad(UPDATE), gad(DONE), 'gad Meant to be so', 'expect revision 2'); put(b + '/New/two', 'edited', 1700009000)
+undo(b, 'FORCE'); assert get(b + '/New/two') is None
+print('ok   undo of changed files')
+
+# many deletions are asked about again
+for i in range(60): put(a + '/Lots/%02d' % i, 'x')
+gui(a, gad(PUBLISH), gad(DONE), 'expect Published'); shutil.rmtree(a + '/Lots')
+gui(a, gad(PUBLISH), gad(DONE), 'expect CAREFUL', shot('careful'), 'gad Back to the list', gad(CANCEL), 'expect Called off')
+gui(a, gad(PUBLISH), gad(DONE), 'gad Delete them', 'expect Published revision 4'); assert 'Lots/01' not in cat(4)
+print('ok   many deletions')
+
+# unticked for good: a new drawer is one line, a file in an old drawer its own; then "Both..." for the whole list
+d, e, nas2 = W + '/d', W + '/e', W + '/nas/two'; os.makedirs(nas2)
+for m in (d, e):
+    for f in ('C/x', 'L/y', 'Tools/z'): put(m + '/' + f, m[-1])
+    put(m + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + m, 'MACHINE=' + m[-1], 'MASTER=' + nas2)
+for f in ('C/warp', 'Warp/1', 'Warp/In/2', 'Tools/good', 'Tools/x(1)'): put(d + '/' + f, 'w')
+gui(d, gad(PUBLISH), gad(DONE), 'expect Published revision 1')
+out = gui(e, gad(UPDATE), gad(NONE), gad(DONE), 'expect You unticked 7.', 'gad Back to the list', gad(DONE), 'gad Never again', 'expect 1 cannot be remembered', 'gad Go on', 'expect DONE')
+t = get(e + '/S/SetupSync/Machine'); assert [l for l in t.split('\n') if l[:6] == 'Never='] == ['Never=C/warp', 'Never=Tools/good', 'Never=Warp'], t
+assert not os.path.exists(e + '/Warp') and get(e + '/C/x') == 'e'
+gui(e, gad(UPDATE), gad(BOTH), 'expect whole list', shot('both_scope'), 'gad Whole list', 'expect WHOLE LIST: 3 files', shot('both_all'), "gad Take the master's", gad(DONE), 'expect DONE')
+assert [get(e + '/' + f) for f in ('C/x', 'L/y', 'Tools/z', 'Tools/x(1)', 'C/warp')] == ['d', 'd', 'd', 'w', None]
+print('ok   unticked for good, both for the whole list')
+
+# startup files, line by line
+f, g, nas3 = W + '/f', W + '/g', W + '/nas/three'; os.makedirs(nas3); us = '; User-Startup\nAssign One: SYS:One\nPath SYS:One ADD\n'; US = '/S/User-Startup'
+for m in (f, g):
+    put(m + US, us + ('Assign Mine: Work:\n' if m == g else 'Assign Old: SYS:Old\n')); put(m + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + m, 'MACHINE=' + m[-1], 'MASTER=' + nas3)
+gui(f, gad(PUBLISH), shot('lines_first'), gad(DONE), 'expect Published revision 1')
+gui(g, gad(UPDATE), shot('lines_old'), gad(DONE), 'expect 1 old differences', shot('lines_ask'), 'gad Meant to be so', 'expect revision 1')
+assert get(g + US) == us + 'Assign Mine: Work:\n'
+put(f + US, us.replace('One\nPath', 'One\n;BEGIN New\nAssign New: SYS:New\n;END New\nPath') + 'Assign Old: SYS:Old\nTool >NIL:\n', 1700005000)
+gui(f, gad(CHECK), 'expect 2 to publish, 0 to fetch, 0 settings'); gui(f, gad(PUBLISH), gad(DONE), 'expect Published revision 2')
+gui(g, gad(UPDATE), gad(OPEN), shot('lines_update'), key(DOWN, 6), key(SPACE), gad(DONE), 'expect You unticked 1.', shot('lines_un'), 'gad Never again', 'expect DONE')
+assert get(g + US) == us.replace('One\nPath', 'One\n;BEGIN New\nAssign New: SYS:New\n;END New\nPath') + 'Assign Mine: Work:\n', get(g + US)
+gui(g, gad(UPDATE), 'expect Nothing to fetch'); assert 'Never' not in get(g + '/S/SetupSync/Machine')
+undo(g); assert 'New' not in get(g + US)
+# block lines from the list: when sending, and with nothing else to send
+put(f + US, get(f + US) + 'Private one\nPrivate two\n', 1700006000)
+gui(f, gad(PUBLISH), key(DOWN, 2), gad(NEVER), 'expect Block these lines', shot('lines_block'), 'gad Block these lines', shot('lines_blocked'), gad(DONE), 'expect blocked with ;NOSYNC')
+assert get(f + US).endswith('Tool >NIL:\n;NOSYNC\nPrivate one\nPrivate two\n;ENDNOSYNC\n'), get(f + US)
+gui(f, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings'); put(f + US, get(f + US).replace('Private two', 'Private three'), 1700007000); gui(f, gad(CHECK), 'expect 0 to publish')
+undo(f, 'FORCE'); assert ';NOSYNC' not in get(f + US) and 'Private two' in get(f + US)
+print('ok   startup files, line by line')
+
+# the ground install: a new master with all files, and a new machine from it
+old = set(os.listdir(W + '/nas/os/Revs'))
+gui(a, gad(STARTER), 'expect new machines start', 'gad Cancel'); gui(a, gad(STARTER), 'gad Go on', shot('ground_ask'), 'expect STARTS OVER', 'gad Cancel'); assert set(os.listdir(W + '/nas/os/Revs')) == old
+gui(a, gad(STARTER), 'gad Go on', 'gad Start over', shot('starter'), gad(CANCEL), 'expect Called off'); assert set(os.listdir(W + '/nas/os/Revs')) == old
+gui(a, gad(STARTER), 'gad Go on', 'gad Start over', gad(DONE), 'expect The ground install is on the master', shot('ground_done')); r = cat(1)
+o = [x for x in os.listdir(W + '/nas/os') if x[:4] == 'Old-']; assert len(o) == 1 and set(os.listdir(W + '/nas/os/' + o[0])) == old and not os.path.exists(W + '/nas/os/Revs.old')
+assert r['S/Startup-Sequence']['flags'] == r['S/Mine']['flags'] == r['Devs/Monitors/PAL']['flags'] == r['Private/diary']['flags'] == 2 and r['C/Dir']['flags'] == 0
+gui(a, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings', 'expect about, 0 changed')
+gui(a, gad(NEW), 'set 200 ' + b, 'set 201 X', gad(207), 'expect is not empty')
+gui(a, gad(NEW), 'set 200 ' + c, 'set 201 C', gad(207), gad(CANCEL), 'expect Called off'); assert os.listdir(c) == ['S'] and os.listdir(c + '/S') == ['SetupSync']
+put(a + '/Later/x', 'later'); us = get(a + '/S/Startup-Sequence'); put(a + '/S/Startup-Sequence', us.rstrip('\n') + '\nAssign Later: SYS:Later\n', 1700050000); gui(a, gad(PUBLISH), gad(DONE), 'expect Published revision 2')
+d = W + '/dd'; os.makedirs(d)
+gui(a, gad(NEW), 'set 200 ' + d, 'set 201 D', gad(207), shot('catchup'), 'expect Catch up all', 'gad Catch up all', gad(DONE), 'expect is ready', shot('caught_up'))
+assert get(d + '/Later/x') == 'later' and get(d + '/S/Startup-Sequence') == get(a + '/S/Startup-Sequence') and get(d + '/Private/diary') == 'secret'; gui(d, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings', 'expect about, 0 changed')
+gui(a, gad(NEW), shot('new'), gad(204), shot('pick'), key(DOWN, 2), gad(DONE), 'set 201 C', gad(207), 'gad Ground only', 'expect installed on the new', gad(DONE), 'expect is ready', shot('deployed'))
+assert get(c + '/S/Startup-Sequence') == us and get(c + '/Tools/Old/x') == 'x' and not get(c + '/Later/x')
+gui(c, gad(CHECK), 'expect 0 to publish'); gui(c, gad(UPDATE), shot('c_update'), gad(DONE), 'expect at revision 2'); assert get(c + '/Later/x') == 'later' and get(c + '/S/Startup-Sequence') == get(a + '/S/Startup-Sequence')
+gui(c, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings', 'expect about, 0 changed'); gui(c, gad(HISTORY), 'expect Ground install', shot('history'))
+print('ok   ground install, new machine, catching up')
+
+# a kit: found, one line of the startup file and one file left out, and on other machines
+gui(c, gad(KIT), 'expect Nothing new')
+put(c + '/Devs/Monitors/uaegfx', 'gfx'); put(c + '/P96/Prefs', 'prefs'); put(c + '/P96/In/x', 'x'); put(c + '/Tools/ForAll', 'all'); put(c + '/S/Startup-Sequence', get(c + '/S/Startup-Sequence') + 'P96Mode\nForAll >NIL:\n', 1700060000)
+gui(c, gad(KIT), shot('kit'), gad(CANCEL), 'expect Called off')
+gui(c, gad(KIT), key(DOWN, 4), key(SPACE), key(DOWN, 9), key(SPACE), shot('kit_un'), gad(DONE), 'expect What shall be done with the 6', shot('diff_ask'), 'gad Install pack', shot('pack_name'), gad(207), 'expect Give it a name', 'gad OK', 'set 201 RTG', gad(207), 'expect The install pack RTG, version 1, is on the master', shot('kit_done'))
+k = {r['path']: r['flags'] for r in ssformat.catalog(W + '/nas/os/Kits/RTG/Revs/r000001.cat')[1]}; assert k['P96'] == k['P96/In/x'] == k['Devs/Monitors/uaegfx'] == 0 and 'Tools/ForAll' not in k, k
+assert get(c + '/S/Startup-Sequence').endswith(';NOSYNC\nP96Mode\n;ENDNOSYNC\nForAll >NIL:\n'), get(c + '/S/Startup-Sequence')
+gui(c, gad(CHECK), 'expect 2 to publish, 0 to fetch, 0 settings'); gui(c, gad(PUBLISH), shot('kit_rest'), gad(DONE), 'expect Published revision 3')
+gui(c, gad(KIT), 'expect Nothing new was found', shot('kit_again'), 'gad Make it again', gad(207), 'expect This machine has the install pack RTG', 'gad Make it again', 'expect The install pack RTG, version 2')
+put(c + '/AHI/play', 'ahi'); gui(c, gad(KIT), gad(DONE), 'gad Install pack', 'set 201 AHI', gad(207), 'expect The install pack AHI, version 1')
+gui(d, gad(ADDKIT), 'expect Install packs', shot('kits'), gad(DONE), 'expect No install pack was chosen'); gui(d, gad(UPDATE), gad(DONE), 'expect at revision 3'); assert not get(d + '/P96/Prefs')
+gui(d, gad(ADDKIT), gad(ALL), gad(DONE), 'expect replace those of', 'gad Install', 'expect The install pack AHI, version 1', 'expect The install pack RTG, version 2', shot('kits_done'))
+for f in ('P96/In/x', 'AHI/play', 'Devs/Monitors/uaegfx', 'S/Startup-Sequence', 'Tools/ForAll'): assert get(d + '/' + f) == get(c + '/' + f), (f, get(d + '/' + f))
+gui(d, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings'); gui(d, gad(ADDKIT), shot('kits_here'), gad(CANCEL)); undo(d); assert not get(d + '/P96/Prefs') and get(d + '/AHI/play')
+gui(d, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings')
+h = W + '/h'; os.makedirs(h)
+gui(a, gad(NEW), 'set 200 ' + h, 'set 201 H', gad(207), 'gad Catch up all', 'expect Install packs for the new machine', shot('kits_new'), key(DOWN, 1), key(SPACE), gad(DONE), gad(DONE), 'expect is ready', shot('kits_deployed'))
+assert get(h + '/P96/Prefs') == 'prefs' and not get(h + '/AHI/play') and get(h + '/S/Startup-Sequence') == get(c + '/S/Startup-Sequence'); gui(h, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings')
+gui(a, gad(UPDATE), gad(DONE), 'expect at revision 3'); assert not get(a + '/P96/Prefs') and get(a + '/Tools/ForAll')
+put(d + '/Mine/x', 'x'); put(d + '/S/Startup-Sequence', get(d + '/S/Startup-Sequence') + 'Mine >NIL:\n', 1700070000)
+gui(d, gad(KIT), gad(DONE), 'gad Back to the list', gad(DONE), 'gad Install pack', gad(208), gad(DONE), 'expect What shall be done', 'gad Ignore pack', 'expect ignores 2 more', shot('ignored'))
+assert get(d + '/S/Startup-Sequence').endswith(';NOSYNC\nMine >NIL:\n;ENDNOSYNC\n'); gui(d, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings'); gui(d, gad(KIT), 'expect Nothing new'); assert len(os.listdir(W + '/nas/os/Kits')) == 2
+gui(d, gad(ADDKIT), gad(411), 'expect Tick the install packs to delete', 'gad OK', key(SPACE), gad(411), 'expect Delete from the master', shot('pack_delete'), 'gad Cancel', key(SPACE), gad(411), 'gad Delete', shot('pack_deleted'), gad(CANCEL), 'expect The install pack AHI is deleted'); assert os.listdir(W + '/nas/os/Kits') == ['RTG']
+gui(d, gad(SETTINGS), gad(206), key(DOWN), key(RIGHT), key(DOWN), shot('never_open'), key(SPACE), shot('never_tick'), gad(DONE), gad(207), 'expect settings are saved')
+assert 'Never=C/Dir\n' in get(d + '/S/SetupSync/Machine'), get(d + '/S/SetupSync/Machine')
+# out of the ignore pack again
+roots = sorted([x for x in os.listdir(d) if os.path.isdir(d + '/' + x)], key=str.lower); at = roots.index('Mine')
+gui(d, gad(SETTINGS), gad(206), key(DOWN, at + 2), shot('unig_before'), key(SPACE), shot('unig_after'), gad(DONE), 'expect not ignored any more', 'gad Go on', gad(208)); gui(d, gad(CHECK), 'expect 2 to publish')
+# + is only what is ticked in the drawer; a double click takes all of it
+e = W + '/plus'; os.makedirs(e); gui(a, gad(NEW), 'set 200 ' + e, 'set 201 E', gad(207), 'gad Catch up all', 'expect Install packs for the new machine', gad(DONE), gad(DONE), 'expect is ready'); put(e + '/C/extra', 'x'); put(e + '/New2/a', 'x'); put(e + '/S/thing', 'x')
+box = ['wclick 34 32']; out = gui(e, gad(KIT), shot('plus'), box, shot('plus_off'), box, shot('plus_all'), key(DOWN, 1), key(SPACE), shot('plus_less'), gad(CANCEL))
+gui(e, gad(KIT), box, box, gad(DONE), 'gad Ignore pack', 'expect This machine ignores'); k = {r['path']: r['flags'] for r in ssformat.catalog(e + '/S/SetupSync/Kits/Ignore pack.cat')[1]}
+assert k['C'] == 0 and k['C/Dir'] == 0 and k['S'] == 4 and k['New2'] == 0, k
+print('ok   create diff: ignore pack, install pack')
+
+# roll back: the machine that installed and published it, and one that fetched it; then all
+put(d + '/Graphics/ADPro/ADPro', 'adpro'); put(d + '/Libs/dctv.library', 'dctv'); put(d + '/S/Startup-Sequence', get(d + '/S/Startup-Sequence') + 'Assign ADPRO: x\n', 1700080000)
+gui(d, gad(UPDATE), gad(DONE), 'expect DONE') if '0 to fetch' not in cli('STATUS', 'SYS=' + d) else None
+gui(d, gad(PUBLISH), 'set %d ADPro installed' % COMMENT, gad(DONE), 'expect Published revision'); top = max(int(x[1:7]) for x in os.listdir(W + '/nas/os/Revs') if x.endswith('.cat'))
+put(d + '/Graphics/ADPro/ADPro', 'changed by itself', 1700090000)
+gui(d, gad(ROLL), shot('roll_list'), gad(DONE), shot('roll_review'), gad(DONE), 'gad Delete them', 'expect Roll back to revision %d' % (top - 1), shot('roll_ask'), 'gad Cancel', 'expect Called off'); assert get(d + '/Libs/dctv.library')
+gui(d, gad(ROLL), gad(DONE), gad(DONE), 'gad Delete them', 'gad Only this machine', 'expect at revision %d' % (top - 1), shot('roll_done')); assert not os.path.exists(d + '/Graphics') and not get(d + '/Libs/dctv.library') and 'ADPRO' not in get(d + '/S/Startup-Sequence')
+gui(d, gad(UPDATE), gad(DONE), 'expect at revision %d' % top); assert get(d + '/Graphics/ADPro/ADPro') == 'adpro'
+gui(d, gad(ROLL), gad(DONE), gad(DONE), 'gad Delete them', 'gad All machines', 'expect at revision %d now' % (top + 1)); assert not os.path.exists(d + '/Graphics'); gui(d, gad(CHECK), 'expect 0 to publish, 0 to fetch')
+print('ok   roll back')
+
+# out of the master: nobody loses it, nobody gets it, and back again
+n0 = max(int(x[1:7]) for x in os.listdir(W + '/nas/os/Revs') if x[-4:] == '.cat')
+gui(a, gad(MASTER), shot('master'), key(DOWN, 1), key(SPACE), shot('master_un'), gad(DONE), 'expect 1 taken out or put back', shot('master_done'))
+r = cat(n0 + 1); assert [p for p in r if r[p]['flags'] & 4] == ['C/Dir'], [p for p in r if r[p]['flags'] & 4]
+gui(a, gad(UPDATE), 'expect DONE'); assert get(a + '/C/Dir'); gui(a, gad(CHECK), 'expect 0 to publish, 0 to fetch')
+gui(a, gad(MASTER), key(DOWN, 1), key(SPACE), gad(DONE), 'expect 1 taken out or put back'); assert not [p for p in cat(n0 + 2) if cat(n0 + 2)[p]['flags'] & 4]
+gui(a, gad(UPDATE), 'expect DONE'); gui(a, gad(CHECK), 'expect 0 to publish, 0 to fetch'); gui(a, gad(MASTER), gad(CANCEL), 'expect Called off')
+print('ok   out of the master and back')
+
+# an update that was interrupted
+put(a + '/Z/z', 'z'); gui(a, gad(PUBLISH), gad(DONE), 'expect Published')
+for n in range(15, 45):                                                  # until one leaves a plan
+    subprocess.run([CLI + '-faults', 'UPDATE', 'YES', 'SYS=' + c], env=dict(os.environ, SS_CRASH=str(n)), capture_output=True)
+    if [x for d in os.walk(c + '/S/SetupSync/Undo') for x in d[2] if x == 'Plan']: break
+assert 'UPDATE INTERRUPTED' in gui(c), 'no plan at that crash point'
+gui(c, gad(CHECK), 'expect was interrupted', shot('interrupted'), 'gad Finish it', 'expect 0 to publish, 0 to fetch', 'gad OK', 'expect The update is finished'); assert get(c + '/Z/z') == 'z'
+print('ok   interrupted update')
+
+gui(a, gad(SETTINGS), 'expect too small', size='640x200')         # with this 13 pixel font
+for size in ('640x256', '1280x720'): gui(a, gad(SETTINGS), shot('settings_' + size), gad(208), shot('main_' + size), gad(ABOUT), 'expect github', size=size)
+put(a + '/C/Dir', 'x' * 9, 1700010000); gui(a, gad(PUBLISH), shot('publish_640x200'), gad(DONE), 'expect Published', size='640x200')
+assert 'Machine: B' in gui(a, gad(SYSTEM), 'set %d %s' % (PATH, b), gad(DONE))
+print('ok   small screens, other system')
+shutil.rmtree(W)
