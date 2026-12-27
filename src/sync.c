@@ -125,6 +125,8 @@ void ss_open(Sync *s, Pick *p, const char *sys, const char *data, Machine *m, BO
     s->master = m->master[0] ? m->master : NULL;
     s->machine = m->name;
     s->splitmb = 2047;
+    s->today = m->today;
+    plat_now(&s->now);
     ss_rules(m, deploy);
     if (plat_volinfo(sys, vol, sizeof(vol), &dos, &bs)) p->oldffs = (dos & 0xFFFFFF00UL) == 0x444F5300UL && (dos & 0xFF) <= 5;
 }
@@ -605,6 +607,10 @@ static void add_op(Build *b)
     }
 }
 
+/* The date something from the master gets here.  Only looks: dates are never compared
+ * between machines. */
+static const ABDate *date_of(const Build *b, const SRec *m) { return b->s->today ? &b->s->now : &m->date; }
+
 /* Drawers left out so far that the next file needs. */
 static void need_dirs(Build *b)
 {
@@ -613,6 +619,7 @@ static void need_dirs(Build *b)
         memset(b->op, 0, sizeof(*b->op));
         b->op->hasnew = TRUE;
         b->op->n = *b->hold.r[i];
+        b->op->n.date = *date_of(b, b->hold.r[i]);
         add_op(b);
     }
     hold_free(&b->hold);
@@ -651,7 +658,7 @@ static BOOL stage(Build *b, const SRec *m)
     e = f ? mr_extract(&b->mr, m, f, b->s->rep) : VR_WRITE;
     if (f) pf_close(f);
     if (e) { rep_msg(b->s->rep, RL_ERROR, "%s: %s", m->path, vr_errtext(e)); return FALSE; }
-    if (!plat_setmeta(b->full, m->prot, m->comment, &m->date, 0, 0) || !plat_examine(b->full, &pi) || pi.size != m->size) {
+    if (!plat_setmeta(b->full, m->prot, m->comment, date_of(b, m), 0, 0) || !plat_examine(b->full, &pi) || pi.size != m->size) {
         plat_errtext(plat_ioerr(), t, sizeof(t));
         rep_msg(b->s->rep, RL_ERROR, "%s: %s", m->path, t);
         return FALSE;
@@ -690,6 +697,7 @@ static BOOL upd_fn(void *ud, const Diff *d)
         if (d->master) {
             o->hasnew = TRUE;
             o->n = *d->master;
+            o->n.date = *date_of(b, d->master);
             if (d->scan) ab_strlcpy(o->n.path, d->scan->path, sizeof(o->n.path));   /* it is called so here */
             if (d->scan && act == ACT_TAKE && d->scan->type == d->master->type &&
                 (d->scan->type == REC_DIR || same_data(d->scan, d->master))) o->meta = TRUE;
@@ -700,6 +708,7 @@ static BOOL upd_fn(void *ud, const Diff *d)
                 lo = b->r2;
             } else {
                 *b->r2 = *d->master;
+                b->r2->date = o->n.date;
                 b->r2->rev = 0; b->r2->vol = 0; b->r2->off = 0;
                 lo = b->r2;
             }
@@ -714,6 +723,7 @@ static BOOL upd_fn(void *ud, const Diff *d)
         o->hasold = o->hasnew = o->meta = TRUE;
         o->o = *d->scan;
         o->n = *d->master;
+        o->n.date = *date_of(b, d->master);
         add_op(b);
     }
     if (!d->scan && d->master && d->master->type == REC_DIR && act != ACT_TAKE)

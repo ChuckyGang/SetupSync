@@ -358,6 +358,7 @@ LONG mc_load(Machine *m, const char *data)
             else if (!ab_stricmp(p, "Description")) ab_strlcpy(m->desc, v, sizeof(m->desc));
             else if (!ab_stricmp(p, "Id")) ab_strlcpy(m->id, v, sizeof(m->id));
             else if (!ab_stricmp(p, "Master")) ab_strlcpy(m->master, v, sizeof(m->master));
+            else if (!ab_stricmp(p, "Dates")) m->today = !ab_stricmp(v, "Today");
             else if (!ab_stricmp(p, "Never")) { if (!mc_never(m, v)) { mem_free(text); return -1; } }   /* never forget one */
             else if (!ab_stricmp(p, "Sync") || !ab_stricmp(p, "NoSync")) {
                 LONG g = mc_group(v);
@@ -398,6 +399,7 @@ BOOL mc_save(Machine *m, const char *data)
     put(&b, "Description", m->desc);
     put(&b, "Id", m->id);
     put(&b, "Master", m->master);
+    put(&b, "Dates", m->today ? "Today" : "Original");
     for (i = 0; ss_groups[i].name; i++) put(&b, (m->share & (1UL << i)) ? "Sync" : "NoSync", ss_groups[i].name);
     for (i = 0; i < m->nnever; i++) put(&b, "Never", m->never[i]);
     if (!bf_close(&b)) return FALSE;

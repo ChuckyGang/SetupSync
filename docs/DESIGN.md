@@ -231,6 +231,9 @@ Never list); those are marked for new machines only. Nothing stays out but
   ordinary update with everything in it (*Catch up all*; `DEPLOY GROUND` leaves it out).
   So the startup files get the later changes line by line. What was taken out with
   **Master...** since is not installed.
+* **File dates** (`DATES=ORIGINAL|TODAY`) is a setting of each machine: what New machine,
+  Update and Roll back write there keeps the date it has on the master, or gets the date of
+  that run. Dates are never compared between machines, so neither makes a difference.
 * What is here exactly as in the ground install is never offered as new.
 * Protection bits for group and other are not compared: some filesystems drop them.
 

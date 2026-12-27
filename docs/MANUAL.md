@@ -51,6 +51,7 @@ Do this on the template, or on any machine that can reach the master.
 
 1. Make a partition for the new machine, format it, and leave it empty.
 2. Press **New machine**. Choose the partition and give the machine a name of its own.
+   **File dates** says which date the files get there: their original one, or today's.
 3. If the master has later revisions you are asked:
    * **Catch up all**: the ground install and everything that came later.
    * **Ground only**: the later things come with Update on that machine.
@@ -118,6 +119,7 @@ behind, empty.
 | Button | Use |
 |---|---|
 | Settings... > Never touch... | Files and drawers this machine never syncs. Untick something from the ignore pack to sync it again |
+| Settings... > File dates | The files Update writes here keep their original date, or get today's. Files that are here already keep theirs |
 | Master... | Take files out of the master without deleting them on any machine |
 | System... | Work on another partition than the one you started from |
 | History | All revisions of the master |

@@ -43,7 +43,7 @@
 
 enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_STOP,
        GID_INFO, GID_LOG };
-enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_GROUP = 220 };
+enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_GROUP = 220 };
 
 struct Line { struct Node node; char text[1]; };
 
@@ -435,6 +435,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
     BOOL ok = FALSE, done = FALSE;
     const char *bl[3];
     UWORD bid[3], nb = 0;
+    const char *dates[3];
 
     if (!work || !f) goto out;
     *work = *m;
@@ -466,6 +467,10 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
         }
         y += rh + pad;
     }
+    dates[0] = GS(MSG_ORIGINAL_DATE); dates[1] = GS(MSG_TODAYS_DATE); dates[2] = NULL;
+    ng.ng_LeftEdge = e->bor_l + pad + lw; ng.ng_TopEdge = y; ng.ng_Width = iw - 2 * pad - lw; ng.ng_Height = e->fh + 5;
+    prev = mk(prev, &ng, CYCLE_KIND, GS(MSG_DATES), FID_DATES, PLACETEXT_LEFT, GTCY_Labels, (IPTR)dates, GTCY_Active, m->today ? 1 : 0);
+    y += e->fh + 5 + pad;
     if (!target) {
         UWORD col = (UWORD)((iw - 2 * pad) / 2), ch = e->fh + 2 < 13 ? 13 : e->fh + 2, half;
         head_y = y;
@@ -504,6 +509,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
         while (!done && (im = GT_GetIMsg(w->UserPort)) != NULL) {
             ULONG cls = im->Class;
             struct Gadget *gad = (struct Gadget *)im->IAddress;
+            UWORD code = im->Code;
             GT_ReplyIMsg(im);
             if (cls == IDCMP_CLOSEWINDOW) { done = TRUE; break; }
             if (cls == IDCMP_REFRESHWINDOW) { GT_BeginRefresh(w); HEAD(); GT_EndRefresh(w, TRUE); continue; }
@@ -517,6 +523,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
                 LONG k = gad->GadgetID == FID_PICKTARGET ? 0 : 3;
                 if (tree_pick(e, k ? GS(MSG_THE_MASTER) : GS(MSG_THE_EMPTY_PARTITION), f->v[k], f->v[k], 256)) tag_set(str[k], w, GTST_String, (IPTR)f->v[k]);
                 break; }
+            case FID_DATES: work->today = code == 1; break;
             case FID_NEVER:
                 for (i = 0; i < ng_n; i++) if (chk[i]->Flags & GFLG_SELECTED) work->share &= ~(1UL << i); else work->share |= 1UL << i;
                 tree_never(e, g->sys, work, &g->rep);

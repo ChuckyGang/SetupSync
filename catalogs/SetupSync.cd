@@ -1295,3 +1295,15 @@ Go on anyway|Cancel
 ;
 MSG_THE_CLOCK_IS_NOT_SET_SHELL
 The clock of this Amiga is not set, it says %s: files and revisions get wrong dates, and changes can be missed. Set it with SYS:Prefs/Time
+;
+MSG_DATES
+File dates:
+;
+MSG_ORIGINAL_DATE
+Files written here keep their original date
+;
+MSG_TODAYS_DATE
+Files written here get today's date
+;
+MSG_DATES_MUST_BE_ORIGINAL_OR
+DATES must be ORIGINAL or TODAY

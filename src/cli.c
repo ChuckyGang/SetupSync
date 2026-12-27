@@ -19,10 +19,10 @@
 
 #define TEMPLATE "STATUS/S,PUBLISH/S,UPDATE/S,UNDO/S,RESUME/S,HISTORY/S,VERIFY/S,UNLOCK/S,LIST/K," \
                  "MASTER/K,MACHINE/K,SYS/K,DATA/K,COMMENT/K,SKIP/K,ONLY/K,CONFLICT/K,PREVIEW/S,YES/S," \
-                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,HELP/S"
+                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,DATES/K,HELP/S"
 enum { A_STATUS, A_PUBLISH, A_UPDATE, A_UNDO, A_RESUME, A_HISTORY, A_VERIFY, A_UNLOCK, A_LIST,
        A_MASTER, A_MACHINE, A_SYS, A_DATA, A_COMMENT, A_SKIP, A_ONLY, A_CONFLICT, A_PREVIEW, A_YES,
-       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_HELP, A_COUNT };
+       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_DATES, A_HELP, A_COUNT };
 
 static void outf(const char *fmt, ...)
 {
@@ -41,6 +41,7 @@ void cli_usage(void)
          "SetupSync SETUP MACHINE=<name> MASTER=<directory> [DESCRIPTION=<text>]\n"
          "    [NEVER=<paths>] [ALLOW=<paths>]   never touch these, or do again\n"
          "    [SYNC=<groups>] [NOSYNC=<groups>] settings, see SetupSync SETUP\n"
+         "    [DATES=ORIGINAL|TODAY]            of the files written here, also with DEPLOY\n"
          "SetupSync STATUS                    what differs\n"
          "SetupSync PUBLISH [COMMENT=<text>]  send this machine's changes to the master\n"
          "SetupSync UPDATE                    fetch what the others changed\n"
@@ -318,6 +319,10 @@ static BOOL machine_args(SIPTR *a, Machine *m, Report *rep)
         if (strlen((char *)a[A_MASTER]) >= sizeof(m->master)) { rep_msg(rep, RL_ERROR, GS(MSG_THE_PATH_OF_THE_MASTER_IS_TOO)); return FALSE; }
         ab_strlcpy(m->master, (char *)a[A_MASTER], sizeof(m->master));
     }
+    if (a[A_DATES]) {
+        m->today = !ab_stricmp((char *)a[A_DATES], "TODAY");
+        if (!m->today && ab_stricmp((char *)a[A_DATES], "ORIGINAL")) { rep_msg(rep, RL_ERROR, GS(MSG_DATES_MUST_BE_ORIGINAL_OR)); return FALSE; }
+    }
     if (!groups(m, (char *)a[A_SYNC], TRUE, rep) || !groups(m, (char *)a[A_NOSYNC], FALSE, rep)) return FALSE;
     split((char *)a[A_NEVER], n, &c);
     for (i = 0; i < c; i++) if (!mc_never(m, n[i])) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_ADD_TOO_LONG_OR_TOO_MANY), n[i]); return FALSE; }
@@ -334,6 +339,7 @@ static void show_machine(const Machine *m, const char *sys)
     if (os) outf("%ld.%ld\n\n", (long)os, (long)minor); else outf("?\n\n");
     for (i = 0; ss_groups[i].name; i++)
         outf("%-12s  %-12s  %s\n", ss_groups[i].name, (m->share & (1UL << i)) ? GS(MSG_SYNCED) : GS(MSG_NOT_SYNCED), ss_groups[i].about);
+    outf("%-12s  %s\n", GS(MSG_DATES), m->today ? GS(MSG_TODAYS_DATE) : GS(MSG_ORIGINAL_DATE));
     outf(GS(MSG_NEVER_TOUCHED));
     for (i = 0; i < m->nnever; i++) outf("  %s\n", m->never[i]);
     if (!m->nnever) outf(GS(MSG_NOTHING_MORE));
@@ -436,7 +442,7 @@ static LONG run(SIPTR *a, Report *rep)
     view = a[A_IGNORE] || a[A_DIFF] ? V_DIFF : a[A_PUBLISH] ? V_PUBLISH : a[A_UPDATE] || a[A_DEPLOY] || a[A_ROLLBACK] ? V_UPDATE : V_STATUS;
     if (view != V_STATUS && !m.name[0]) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_MACHINE_HAS_NO_NAME_YET_2)); return rc; }
     if (view != V_STATUS && a[A_PREVIEW] == 0 && !a[A_DIFF]) {
-        BOOL told = a[A_MACHINE] || a[A_DESC] || a[A_MASTER] || a[A_SYNC] || a[A_NOSYNC] || a[A_NEVER] || a[A_ALLOW];
+        BOOL told = a[A_MACHINE] || a[A_DESC] || a[A_MASTER] || a[A_SYNC] || a[A_NOSYNC] || a[A_NEVER] || a[A_ALLOW] || a[A_DATES];
         if ((mc == 0 || told) && !mc_save(&m, s.data)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_WRITE_THE_SETTINGS_IN_2), s.data); return rc; }
         if (!ms_machine(s.master, &m, 0, FALSE)) {
             rep_msg(rep, RL_ERROR, GS(MSG_THE_MASTER_KNOWS_ANOTHER_2), m.name);

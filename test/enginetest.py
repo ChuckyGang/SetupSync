@@ -732,6 +732,21 @@ def t_moved():
     os.mkdir(old); put(old + '/Machine', 'x'); assert 'SetupSync' not in e.run('DIFF', m=e.r).replace('SetupSync DIFF', ''); assert os.path.exists(old + '/Machine')     # both there: the old one is nothing
     n = e.root + '/full'; put(n + '/S/mine', 'x'); assert 'not empty (S/mine' in e.run('DEPLOY', 'YES', 'TO=' + n, 'MACHINE=F', m=e.r, ok=(10,))
 
+def t_dates_today():
+    """DATES=TODAY: all that is written gets one new date, on a new machine and later; nothing looks changed by it."""
+    e = kit_env('dtoday'); put(e.a + '/New/In/y', 'y'); e.run('PUBLISH', 'YES'); now = {'AMIBACKUP_NOW': '2027-03-04 05:06'}
+    def all_dates(m): return {os.path.relpath(os.path.join(d, x), m): int(os.stat(os.path.join(d, x)).st_mtime) for d, ds, fs in os.walk(m) for x in ds + fs if 'S/SetupSync' not in os.path.join(d, x)}
+    o = ground_dep(e, 'o'); n = e.root + '/n'; os.makedirs(n)
+    p = subprocess.run([BIN, 'DEPLOY', 'YES', 'TO=' + n, 'MASTER=' + e.master, 'MACHINE=n', 'DATES=TODAY'], capture_output=True, env={**os.environ, **now}); assert p.returncode == 0, p.stdout
+    t = all_dates(n); day = t['New/In/y']; assert day > max(all_dates(o)['New/In/y'], MT) and set(t.values()) == {day} and set(t) == set(all_dates(o)), t
+    nod = lambda m: {k: v[:4] for k, v in snap(m).items()}; same(nod(n), nod(o)); assert e.status(n)[0] == [] and ln(e, n) == [] and '0 changes' in e.run('PUBLISH', 'YES', m=n)
+    assert all_dates(o)['New/In/y'] == all_dates(e.a)['New/In/y'] and 'Dates=Today' in open(n + '/S/SetupSync/Machine').read() and 'Dates=Original' in open(o + '/S/SetupSync/Machine').read()
+    put(e.a + '/New/z', 'z', t=MT + 5); os.chmod(e.a + '/C/Dir', 0o600); e.run('PUBLISH', 'YES'); later = {'AMIBACKUP_NOW': '2027-05-05 05:05'}
+    e.run('UPDATE', 'YES', m=n, env=later); e.run('UPDATE', 'YES', m=o); a, b = all_dates(n), all_dates(o); assert a['New/z'] > day and a['New/In/y'] == day and b['New/z'] == MT + 5 and e.status(n)[0] == [], (a, b)
+    e.run('UNDO', m=n); assert not os.path.exists(n + '/New/z') and e.status(n)[1].count('New/z') == 1
+    e.run('SETUP', 'DATES=ORIGINAL', m=n); e.run('UPDATE', 'YES', m=n); assert all_dates(n)['New/z'] == MT + 5
+    assert 'ORIGINAL or TODAY' in e.run('SETUP', 'DATES=x', m=n, ok=(10,))
+
 def t_clock():
     """A clock that is not set is warned about, and nothing is stopped."""
     e = Env('clock'); out = e.run('PUBLISH', 'YES', env={'AMIBACKUP_NOW': '1978-01-01 00:07'}, ok=(5,)); assert 'not set, it says 1978-01-01 00:07' in out and 'Published' in out, out

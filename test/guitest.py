@@ -143,8 +143,10 @@ put(a + '/Later/x', 'later'); us = get(a + '/S/Startup-Sequence'); put(a + '/S/S
 d = W + '/dd'; os.makedirs(d)
 gui(a, gad(NEW), 'set 200 ' + d, 'set 201 D', gad(207), shot('catchup'), 'expect Catch up all', 'gad Catch up all', gad(DONE), 'expect is ready', shot('caught_up'))
 assert get(d + '/Later/x') == 'later' and get(d + '/S/Startup-Sequence') == get(a + '/S/Startup-Sequence') and get(d + '/Private/diary') == 'secret'; gui(d, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings', 'expect about, 0 changed')
-gui(a, gad(NEW), shot('new'), gad(204), shot('pick'), key(DOWN, 2), gad(DONE), 'set 201 C', gad(207), 'gad Ground only', 'expect installed on the new', gad(DONE), 'expect is ready', shot('deployed'))
+gui(a, gad(NEW), shot('new'), gad(209), shot('new_today'), gad(204), shot('pick'), key(DOWN, 2), gad(DONE), 'set 201 C', gad(207), 'gad Ground only', 'expect installed on the new', gad(DONE), 'expect is ready', shot('deployed'))
 assert get(c + '/S/Startup-Sequence') == us and get(c + '/Tools/Old/x') == 'x' and not get(c + '/Later/x')
+assert 'Dates=Today' in get(c + '/S/SetupSync/Machine') and 'Dates=Original' in get(d + '/S/SetupSync/Machine')
+import time; assert os.stat(c + '/Tools/Old/x').st_mtime > time.time() - 3600 and os.stat(d + '/Tools/Old/x').st_mtime == 1700000000
 gui(c, gad(CHECK), 'expect 0 to publish'); gui(c, gad(UPDATE), shot('c_update'), gad(DONE), 'expect at revision 2'); assert get(c + '/Later/x') == 'later' and get(c + '/S/Startup-Sequence') == get(a + '/S/Startup-Sequence')
 gui(c, gad(CHECK), 'expect 0 to publish, 0 to fetch, 0 settings', 'expect about, 0 changed'); gui(c, gad(HISTORY), 'expect Ground install', shot('history'))
 print('ok   ground install, new machine, catching up')

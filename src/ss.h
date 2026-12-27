@@ -80,6 +80,7 @@ extern const Group ss_groups[];   /* ends with name NULL */
 typedef struct {
     char  name[32], desc[80], id[12], master[256];
     ULONG share;                  /* bit per group: 1 = synced */
+    BOOL  today;                  /* files written here get today's date, not their original one */
     LONG  nnever;
     char  never[MAXNEVER][160];
 } Machine;
@@ -273,6 +274,8 @@ typedef struct {
     BOOL   have_state;
     BOOL   kit;                                /* finding what only this machine has */
     BOOL   starter;                            /* publish: renew the starter files */
+    BOOL   today;                              /* update: what is written gets the date `now` */
+    ABDate now;
     BOOL   deploy;                             /* update: onto an empty partition  */
     BOOL   ground;                             /* publish: a new master with all files;
                                                 * deploy: that one, not the current revision */
