@@ -51,20 +51,24 @@ out = gui(a, shot('settings'), 'set 201 A', 'set 202 The first one', 'set 203 ' 
 t = get(a + '/S/SetupSync/Machine')
 assert 'Name=A\n' in t and 'Sync=CPU\n' in t and 'NoSync=Network\n' in t and 'Never=Private\n' in t, t
 assert os.path.isdir(W + '/nas/os') and 'Machine: A - The first one' in out, out
-assert grey(out) == {STOP}, out
+# an empty master: only the ground install makes sense
+assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER} and 'The master is empty' in out, out
+out = gui(a, shot('main_empty')); assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER} and 'The master is empty' in out, out
+os.rename(W + '/nas/os', W + '/nas/away'); out = gui(a); assert grey(out) == {STOP} and 'annot find' in out, out; os.rename(W + '/nas/away', W + '/nas/os')      # not there: nobody knows
 print('ok   settings, buttons')
-gui(a, gad(CHECK), 'expect DONE', shot('done'), 'gad OK')
+
+# a first revision without a ground install, as the Shell can make it: Startup files and "ask" files do not go by themselves
+out = cli('PUBLISH', 'YES', 'SYS=' + a, 'SKIP=C/List', 'COMMENT=First try'); assert 'Published revision 1' in out, out
+assert grey(gui(a)) == {STOP}; gui(a, gad(CHECK), 'expect DONE', shot('done'), 'gad OK')
 
 os.environ['AMIBACKUP_NOW'] = '2025-12-31 23:59'
 for b_ in (PUBLISH, UPDATE, ROLL, DIFF, NEW, STARTER, MASTER): gui(a, 'gad OK', gad(b_), 'expect is not set', 'gad Cancel', 'expect SetupSync V')
-gui(a, 'gad OK', gad(CHECK), 'expect DONE'); gui(a, 'gad OK', gad(PUBLISH), 'gad Go on anyway', 'expect This is sent to the master', gad(CANCEL), 'expect Called off'); assert not os.path.exists(W + '/nas/os/Revs/r000001.cat')
+gui(a, 'gad OK', gad(CHECK), 'expect DONE'); gui(a, 'gad OK', gad(PUBLISH), 'gad Go on anyway', 'expect This is sent to the master', gad(CANCEL), 'expect Called off'); assert not os.path.exists(W + '/nas/os/Revs/r000002.cat')
 del os.environ['AMIBACKUP_NOW']; print('ok   the clock')
 
-# publish: C/List unticked, Startup files and "ask" files do not go by themselves
-out = gui(a, gad(PUBLISH), shot('publish'), 'expect This is sent to the master', key(DOWN, 5), key(SPACE), shot('publish_part'), 'set %d First "try"' % COMMENT, gad(DONE), 'expect You unticked 1.', shot('unticked'), 'gad Only this time', 'expect Published revision 1', shot('main_done'))
 r = cat(1)
 assert 'C/Dir' in r and 'C/List' not in r and 'Tools/Old/x' in r and not [x for x in r if x[:3] in ('S/M', 'S/S', 'Pri', 'T/j', 'WBS') and '/' in x], sorted(r)
-assert 'Comment=First "try"' in get(W + '/nas/os/Revs/r000001.txt')
+assert 'Comment=First try' in get(W + '/nas/os/Revs/r000001.txt')
 gui(a, gad(PUBLISH), gad(CANCEL), 'expect Called off'); gui(a, gad(CHECK), 'expect 1 to publish, 0 to fetch, 2 settings')
 gui(a, gad(PUBLISH), gad(NONE), gad(DONE), 'expect Nothing is ticked', 'gad Cancel', 'expect Called off'); assert not os.path.exists(W + '/nas/os/Revs/r000002.cat')
 print('ok   publish, untick, cancel')
@@ -100,7 +104,7 @@ for m in (d, e):
     for f in ('C/x', 'L/y', 'Tools/z'): put(m + '/' + f, m[-1])
     put(m + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + m, 'MACHINE=' + m[-1], 'MASTER=' + nas2)
 for f in ('C/warp', 'Warp/1', 'Warp/In/2', 'Tools/good', 'Tools/x(1)'): put(d + '/' + f, 'w')
-gui(d, gad(PUBLISH), gad(DONE), 'expect Published revision 1')
+assert 'Published revision 1' in cli('PUBLISH', 'YES', 'SYS=' + d)
 out = gui(e, gad(UPDATE), gad(NONE), gad(DONE), 'expect You unticked 7.', 'gad Back to the list', gad(DONE), 'gad Never again', 'expect 1 cannot be remembered', 'gad Go on', 'expect DONE')
 t = get(e + '/S/SetupSync/Machine'); assert [l for l in t.split('\n') if l[:6] == 'Never='] == ['Never=C/warp', 'Never=Tools/good', 'Never=Warp'], t
 assert not os.path.exists(e + '/Warp') and get(e + '/C/x') == 'e'
@@ -112,7 +116,7 @@ print('ok   unticked for good, both for the whole list')
 f, g, nas3 = W + '/f', W + '/g', W + '/nas/three'; os.makedirs(nas3); us = '; User-Startup\nAssign One: SYS:One\nPath SYS:One ADD\n'; US = '/S/User-Startup'
 for m in (f, g):
     put(m + US, us + ('Assign Mine: Work:\n' if m == g else 'Assign Old: SYS:Old\n')); put(m + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + m, 'MACHINE=' + m[-1], 'MASTER=' + nas3)
-gui(f, gad(PUBLISH), shot('lines_first'), gad(DONE), 'expect Published revision 1')
+assert 'Published revision 1' in cli('PUBLISH', 'YES', 'SYS=' + f)
 gui(g, gad(UPDATE), shot('lines_old'), gad(DONE), 'expect 1 old differences', shot('lines_ask'), 'gad Meant to be so', 'expect revision 1')
 assert get(g + US) == us + 'Assign Mine: Work:\n'
 put(f + US, us.replace('One\nPath', 'One\n;BEGIN New\nAssign New: SYS:New\n;END New\nPath') + 'Assign Old: SYS:Old\nTool >NIL:\n', 1700005000)
@@ -197,9 +201,15 @@ gui(a, gad(MASTER), key(DOWN, 1), key(SPACE), gad(DONE), 'expect 1 taken out or 
 gui(a, gad(UPDATE), 'expect DONE'); gui(a, gad(CHECK), 'expect 0 to publish, 0 to fetch'); gui(a, gad(MASTER), gad(CANCEL), 'expect Called off')
 print('ok   out of the master and back')
 
+# publish with a file unticked and a comment
+put(a + '/Un/one', '1'); put(a + '/Un/two', '2')
+gui(a, gad(PUBLISH), shot('publish'), 'expect This is sent to the master', key(DOWN, 1), key(SPACE), shot('publish_part'), 'set %d Second "try"' % COMMENT, gad(DONE), 'expect You unticked 1.', shot('unticked'), 'gad Only this time', 'expect Published revision %d' % (n0 + 3), shot('main_done'))
+r = cat(n0 + 3); assert 'Un/two' in r and 'Un/one' not in r and 'Comment=Second "try"' in get(W + '/nas/os/Revs/r%06d.txt' % (n0 + 3)), [x for x in r if 'Un' in x]
+gui(a, gad(PUBLISH), gad(DONE), 'expect Published'); print('ok   publish, one unticked, a comment')
+
 # an update that was interrupted
 put(a + '/Z/z', 'z'); gui(a, gad(PUBLISH), gad(DONE), 'expect Published')
-for n in range(15, 45):                                                  # until one leaves a plan
+for n in range(15, 120):                                                 # until one leaves a plan
     subprocess.run([CLI + '-faults', 'UPDATE', 'YES', 'SYS=' + c], env=dict(os.environ, SS_CRASH=str(n)), capture_output=True)
     if [x for d in os.walk(c + '/S/SetupSync/Undo') for x in d[2] if x == 'Plan']: break
 assert 'UPDATE INTERRUPTED' in gui(c), 'no plan at that crash point'
@@ -213,5 +223,8 @@ assert 'Machine: B' in gui(a, gad(SYSTEM), 'set %d %s' % (PATH, b), gad(DONE))
 z = W + '/fresh'; put(z + '/C/x', 'x'); out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'expect This machine', gad(208), shot('system_back')); assert 'Machine: A' in out and grey(out) == {STOP}, out      # not set up: back
 out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'set 201 Z', 'set 203 ' + W + '/nas/os', gad(207), 'expect settings are saved'); assert 'Machine: Z' in out and grey(out) == {STOP}, out
 cli('SETUP', 'SYS=' + a, 'DESCRIPTION=' + 'long words ' * 7); gui(a, shot('long_name'))
+new = W + '/nas/new'; os.makedirs(new); y = W + '/ym'; put(y + '/C/x', 'x'); put(y + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + y, 'MACHINE=Y', 'MASTER=' + new)
+out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, y), gad(DONE)); assert 'Machine: Y' in out and grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER, SYSTEM}, out      # and back from there
+out = gui(y, gad(STARTER), 'gad Go on', gad(DONE), 'expect The ground install is on the master', 'gad OK'); assert grey(out) == {STOP}, out
 print('ok   small screens, other system')
 shutil.rmtree(W)

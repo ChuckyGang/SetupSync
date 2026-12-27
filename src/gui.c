@@ -58,6 +58,7 @@ struct Gui {
     LONG           bar;                     /* percent, -1 = moving, -2 = empty */
     UWORD         *pen;
     char           status[200], info[NINFO][200], sys[256], clock[60];
+    const char    *home;                    /* the system it was started for */
     LONG           known;                   /* the master's revision when last seen, -1 = not yet */
     const char    *phase;                   /* what is going on, for the status line */
     ULONG          total_kb, total_n;       /* how much that is, 0 = not known */
@@ -323,14 +324,17 @@ static void gr_progress(Report *r, const char *what, ULONG files, ABQ bytes)
 
 static BOOL gr_aborted(Report *r) { (void)r; poll(gui); return gui->stop; }
 
-/* Stop only while it works; without a master only what does not need one. */
+/* Stop only while it works; without a master only what does not need one; with an
+ * empty master only the ground install.  Whoever came with System... can go back. */
 static BOOL linked(const struct Gui *g) { return g->have && g->m.master[0]; }
 static void set_buttons(struct Gui *g)
 {
     LONG i;
     for (i = 0; i < NBUTTONS; i++) {
         LONG id = GID_CHECK + i;
-        BOOL can = id == GID_STOP ? g->busy : !g->busy && (linked(g) || id == GID_SETTINGS || id == GID_ABOUT);
+        BOOL can = id == GID_SETTINGS || id == GID_ABOUT || (id == GID_SYSTEM && ab_stricmp(g->sys, g->home)) ||
+                   (linked(g) && (g->known || id == GID_STARTER));
+        can = id == GID_STOP ? g->busy : can && !g->busy;
         tag_set(g->g_btn[i], g->win, GA_Disabled, !can);
     }
 }
@@ -391,15 +395,26 @@ static void show_info(struct Gui *g)
     show_clock(g);
 }
 
+/* Which revision is the master at?  Tells which buttons make sense. */
+static void look_master(struct Gui *g)
+{
+    g->known = -1;
+    if (!linked(g)) return;
+    busy(g, TRUE, GS(MSG_LOOKING_AT_THE_MASTER));
+    g->known = ms_current(g->m.master, &g->rep);
+    busy(g, FALSE, NULL);
+    if (!g->known) add_line(g, GS(MSG_THE_MASTER_IS_EMPTY_GROUND));
+}
+
 static void load_system(struct Gui *g)
 {
     char data[AB_PATHLEN];
     LONG r;
     data_dir(g, data);
-    g->known = -1;
     r = mc_load(&g->m, data);
     g->have = r == 1;
     if (r < 0) { mc_init(&g->m); add_line(g, GS(MSG_ERROR_THE_SETTINGS_IN_S)); }
+    look_master(g);
     show_info(g);
 }
 
@@ -565,7 +580,7 @@ static BOOL save_machine(struct Gui *g)
 static BOOL settings(struct Gui *g)
 {
     BOOL ok = form(g, &g->m, NULL, 0) && save_machine(g);
-    if (ok) { g->known = -1; add_line(g, GS(MSG_THE_SETTINGS_ARE_SAVED)); }
+    if (ok) { add_line(g, GS(MSG_THE_SETTINGS_ARE_SAVED)); look_master(g); }
     show_info(g);
     return ok;
 }
@@ -887,7 +902,7 @@ static void start(struct Gui *g, LONG what)
     if (what == W_STARTER) {
         LONG cur;
         busy(g, TRUE, GS(MSG_LOOKING_AT_THE_MASTER));
-        cur = ms_current(g->m.master, &g->rep);
+        g->known = cur = ms_current(g->m.master, &g->rep);
         busy(g, FALSE, NULL);
         if (cur < 0) { finished(g, FALSE); return; }
         if (!ui_ask(g->win, GS(MSG_THE_GROUND_INSTALL_IS_ALL_OF), g->sys, GS(MSG_GO_ON_CANCEL))) return;
@@ -1124,6 +1139,8 @@ int gui_run(const char *sys)
     gui = g;
     init_list(&g->lines);
     ab_strlcpy(g->sys, sys, sizeof(g->sys));
+    g->home = sys;
+    g->known = -1;
     scr = g->e.scr = LockPubScreen(NULL);
     if (!scr) { mem_free(g); return 20; }
     g->e.vi = GetVisualInfoA(scr, NULL);

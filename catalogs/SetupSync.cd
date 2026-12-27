@@ -1307,3 +1307,6 @@ Files written here get today's date
 ;
 MSG_DATES_MUST_BE_ORIGINAL_OR
 DATES must be ORIGINAL or TODAY
+;
+MSG_THE_MASTER_IS_EMPTY_GROUND
+The master is empty. Is this the template? Then press Ground...: it copies this installation there as revision 1. If it is another machine: do that on the template first, then start SetupSync here again.

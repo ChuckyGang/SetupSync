@@ -37,7 +37,8 @@ only one machine needs. An emulated Amiga is a good choice.
      The defaults are fine.
    * Press **Save**.
 3. Press **Ground...** This is the *ground install*: ALL files of the partition are copied
-   to the master as revision 1. New machines start with it.
+   to the master as revision 1. New machines start with it. Until this is done, the buttons
+   that need something on the master are grey.
 
 **Passwords** in the network settings of the template are copied to the master too.
 Everybody who can read that drawer can read them.
