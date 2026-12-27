@@ -58,6 +58,7 @@ struct Gui {
     LONG           bar;                     /* percent, -1 = moving, -2 = empty */
     UWORD         *pen;
     char           status[200], info[NINFO][200], sys[256], clock[60];
+    BOOL           ground;                  /* it has a ground install    */
     const char    *home;                    /* the system it was started for */
     LONG           known;                   /* the master's revision when last seen, -1 = not yet */
     const char    *phase;                   /* what is going on, for the status line */
@@ -325,7 +326,8 @@ static void gr_progress(Report *r, const char *what, ULONG files, ABQ bytes)
 static BOOL gr_aborted(Report *r) { (void)r; poll(gui); return gui->stop; }
 
 /* Stop only while it works; without a master only what does not need one; with an
- * empty master only the ground install.  Whoever came with System... can go back. */
+ * empty master only the ground install, which is made once: starting over is for the
+ * Shell (PUBLISH GROUND).  Whoever came with System... can go back. */
 static BOOL linked(const struct Gui *g) { return g->have && g->m.master[0]; }
 static void set_buttons(struct Gui *g)
 {
@@ -333,7 +335,7 @@ static void set_buttons(struct Gui *g)
     for (i = 0; i < NBUTTONS; i++) {
         LONG id = GID_CHECK + i;
         BOOL can = id == GID_SETTINGS || id == GID_ABOUT || (id == GID_SYSTEM && ab_stricmp(g->sys, g->home)) ||
-                   (linked(g) && (g->known || id == GID_STARTER));
+                   (linked(g) && (id == GID_STARTER ? !g->ground : g->known != 0));
         can = id == GID_STOP ? g->busy : can && !g->busy;
         tag_set(g->g_btn[i], g->win, GA_Disabled, !can);
     }
@@ -398,10 +400,13 @@ static void show_info(struct Gui *g)
 /* Which revision is the master at?  Tells which buttons make sense. */
 static void look_master(struct Gui *g)
 {
+    char id[ID_LEN];
     g->known = -1;
+    g->ground = FALSE;
     if (!linked(g)) return;
     busy(g, TRUE, GS(MSG_LOOKING_AT_THE_MASTER));
     g->known = ms_current(g->m.master, &g->rep);
+    if (g->known > 0) g->ground = ms_id(g->m.master, id, &g->rep) && id[0];
     busy(g, FALSE, NULL);
     if (!g->known) add_line(g, GS(MSG_THE_MASTER_IS_EMPTY_GROUND));
 }
@@ -882,7 +887,7 @@ static BOOL work(struct Gui *g, LONG what, const char *sys, Machine *m, BOOL gro
         s.comment = comment;
         ok = ss_publish(&s, &p);
         if (ok && t.blocks) ok = ss_block(&s);
-        if (ok) { LONG cur = ms_current(s.master, &g->rep); if (cur >= 0) { ms_machine(s.master, m, (ULONG)cur, TRUE); g->known = cur; } }
+        if (ok) { LONG cur = ms_current(s.master, &g->rep); if (cur >= 0) { ms_machine(s.master, m, (ULONG)cur, TRUE); g->known = cur; if (ground) g->ground = TRUE; } }
     }
 out:
     if (g->stop) rep_msg(&g->rep, RL_INFO, GS(MSG_STOPPED));

@@ -220,11 +220,11 @@ gui(a, gad(SETTINGS), 'expect too small', size='640x200')         # with this 13
 for size in ('640x256', '1280x720'): gui(a, gad(SETTINGS), shot('settings_' + size), gad(208), shot('main_' + size), gad(ABOUT), 'expect github', size=size)
 put(a + '/C/Dir', 'x' * 9, 1700010000); gui(a, gad(PUBLISH), shot('publish_640x200'), gad(DONE), 'expect Published', size='640x200')
 assert 'Machine: B' in gui(a, gad(SYSTEM), 'set %d %s' % (PATH, b), gad(DONE))
-z = W + '/fresh'; put(z + '/C/x', 'x'); out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'expect This machine', gad(208), shot('system_back')); assert 'Machine: A' in out and grey(out) == {STOP}, out      # not set up: back
-out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'set 201 Z', 'set 203 ' + W + '/nas/os', gad(207), 'expect settings are saved'); assert 'Machine: Z' in out and grey(out) == {STOP}, out
+z = W + '/fresh'; put(z + '/C/x', 'x'); out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'expect This machine', gad(208), shot('system_back')); assert 'Machine: A' in out and grey(out) == {STOP, STARTER}, out      # not set up: back
+out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'set 201 Z', 'set 203 ' + W + '/nas/os', gad(207), 'expect settings are saved'); assert 'Machine: Z' in out and grey(out) == {STOP, STARTER}, out
 cli('SETUP', 'SYS=' + a, 'DESCRIPTION=' + 'long words ' * 7); gui(a, shot('long_name'))
 new = W + '/nas/new'; os.makedirs(new); y = W + '/ym'; put(y + '/C/x', 'x'); put(y + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + y, 'MACHINE=Y', 'MASTER=' + new)
 out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, y), gad(DONE)); assert 'Machine: Y' in out and grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER, SYSTEM}, out      # and back from there
-out = gui(y, gad(STARTER), 'gad Go on', gad(DONE), 'expect The ground install is on the master', 'gad OK'); assert grey(out) == {STOP}, out
+out = gui(y, gad(STARTER), 'gad Go on', gad(DONE), 'expect The ground install is on the master', 'gad OK'); assert grey(out) == {STOP, STARTER}, out; assert grey(gui(y)) == {STOP, STARTER}
 print('ok   small screens, other system')
 shutil.rmtree(W)

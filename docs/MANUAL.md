@@ -43,8 +43,9 @@ only one machine needs. An emulated Amiga is a good choice.
 **Passwords** in the network settings of the template are copied to the master too.
 Everybody who can read that drawer can read them.
 
-**Ground...** on a master that is in use starts it over at revision 1. Do this only when
-you want to begin again.
+When the ground install is made, **Ground...** is grey: it is made once. To begin again, type
+`SetupSync PUBLISH GROUND` in a Shell on the template. That starts the master over at
+revision 1; the old revisions are kept beside it, in a drawer `Old-` with the date.
 
 ## 2. Make a new machine
 
