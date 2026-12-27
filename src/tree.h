@@ -48,15 +48,11 @@ void    rv_totals(Review *r, RvTotals *t);
  * what "Never touch" adds; *never is set then. */
 /* What the master holds: ticked = in it.  Then only All, None and the ticks. */
 void    rv_plain(Review *r, const char *legend);
-/* One more button; rv_run() is TRUE for it too, then rv_extra() tells. */
-void    rv_button(Review *r, const char *label);
-BOOL    rv_extra(const Review *r);
-/* What goes into a kit: as rv_plain(), and new startup lines have a tick each.  Before rv_lines(). */
-void    rv_kit(Review *r);
-BOOL    rv_on(const Review *r, const char *top);     /* is this line of the first level ticked? */
+/* For Create diff: as rv_plain(), and new startup lines have a tick each.  Before rv_lines(). */
+void    rv_diff(Review *r);
 BOOL    rv_lineon(void *review, LONG i, LONG k);     /* a LineSel */
 BOOL    rv_run(Review *r, const TreeEnv *e, const char *title, const char *go, char *comment, ULONG size,
                Machine *m, BOOL *never);
-LONG    rv_wholes(void *review, const char **to, LONG max);      /* after rv_run(), a kit: the whole drawers; -1 = too many.  They live as long as the review */
+LONG    rv_wholes(void *review, const char **to, LONG max);      /* after rv_run(), Create diff: the whole drawers; -1 = too many.  They live as long as the review */
 LONG    rv_choose(void *review, const char *path);   /* for Pick.choose */
 #endif

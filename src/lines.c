@@ -26,7 +26,7 @@ typedef struct {
     LONG   a, an, b, bn;          /* lines [a, a+an) of the old text become [b, b+bn) of the new */
     LONG   pos, del;              /* where in the target                 */
     LONG   file;
-    UBYTE  kind, already, whole, how, block, force;    /* force: 1 = left, 2 = into the kit */
+    UBYTE  kind, already, whole, how, block, force;    /* force: 1 = left, 2 = blocked here */
     char   label[100], what[40];
 } Hunk;
 typedef struct {
@@ -38,7 +38,6 @@ typedef struct {
     LONG  *pos;                   /* line of l -> line of lf             */
     Text   out;                   /* the target's new text               */
     BOOL   changed;               /* out is to be written                */
-    Text   kit;                   /* its lines in the kit so far         */
 } File;
 #define FI_IN  1                  /* never compared before: old differences, not news */
 #define FI_OUT 2
@@ -850,14 +849,7 @@ BOOL tx_blocks(void)
     return any && !nomem;
 }
 
-/* ---- kits ------------------------------------------------------------------------------- */
-/* In a kit a startup file is a list of changes, each with its place:
- *   ;CHANGE
- *   ;END                 at the end of the file, or
- *   ;BEFORE <line>       or
- *   ;AFTER <n> <line>    n lines that say nothing are in between
- *   -<line>              these go
- *   +<line>              these come */
+/* ---- Create diff ------------------------------------------------------------------------ */
 BOOL tx_onmaster(const char *path)
 {
     LONG i;
@@ -894,163 +886,12 @@ BOOL tx_keep(const Pick *p, LineSel sel, void *ud)
     return !nomem;
 }
 
-BOOL tx_kit_had(const char *path, const char *kitfile)
-{
-    File *f = file(path);
-    return f && read_text(kitfile, &f->kit) && !nomem;
-}
-
-const char *tx_kit_next(LONG *i)
+/* The files with lines that are blocked here now. */
+const char *tx_kept(LONG *i)
 {
     for (; *i < nfiles; (*i)++) {
         LONG k;
-        if (files[*i].kit.have) return files[*i].path;
         for (k = 0; k < nhunks; k++) if (hunks[k].file == *i && hunks[k].force == 2 && !hunks[k].already) return files[*i].path;
     }
     return NULL;
-}
-
-static BOOL ln(BFile *b, const char *a, const char *s)
-{
-    bf_put(b, a, strlen(a)); bf_put(b, s, strlen(s)); bf_put(b, "\n", 1);
-    return !b->err;
-}
-
-BOOL tx_kit_write(const char *path, LONG i)
-{
-    File *f = &files[i];
-    BFile b;
-    BOOL ok;
-    LONG k, x;
-    if (!bf_open(&b, path, PF_WRITE, 2048)) return FALSE;
-    ok = TRUE;
-    for (k = 0; ok && f->kit.have && k < f->kit.n; k++) ok = ln(&b, "", f->kit.l[k]);
-    for (k = 0; ok && k < nhunks; k++) {
-        const Hunk *h = &hunks[k];
-        LONG prev = h->b - 1, next = h->b + h->bn;
-        char s[24];
-        if (h->file != i || h->force != 2 || h->already) continue;
-        ok = ln(&b, ";CHANGE", "");
-        for (x = next; x < f->l.n && !llen(f->l.l[x]); x++) ;
-        while (prev >= 0 && weak(f->l.l[prev])) prev--;
-        if (x >= f->l.n) ok = ok && ln(&b, ";END", "");
-        else if (!weak(f->l.l[next])) ok = ok && ln(&b, ";BEFORE ", f->l.l[next]);
-        else if (prev >= 0) { snprintf(s, sizeof(s), ";AFTER %ld ", (long)(h->b - 1 - prev)); ok = ok && ln(&b, s, f->l.l[prev]); }
-        else ok = ok && ln(&b, ";END", "");
-        for (x = 0; ok && x < h->an; x++) ok = ln(&b, "-", f->lb.l[h->a + x]);
-        for (x = 0; ok && x < h->bn; x++) ok = ln(&b, "+", f->l.l[h->b + x]);
-    }
-    return bf_close(&b) && ok;
-}
-
-/* The next change of a kit's list, from line *at on. */
-typedef struct { Text old, neu; const char *place; } KitChange;
-static BOOL next_change(const Text *k, LONG *at, KitChange *c)
-{
-    LONG i = *at, e;
-    memset(c, 0, sizeof(*c));
-    while (i < k->n && !word(k->l[i], ";CHANGE")) i++;
-    if (i >= k->n) return FALSE;
-    for (e = ++i; e < k->n && !word(k->l[e], ";CHANGE"); e++) ;
-    c->old.l = (const char **)get((ULONG)(e - i + 1) * sizeof(char *));
-    c->neu.l = (const char **)get((ULONG)(e - i + 1) * sizeof(char *));
-    if (!c->old.l || !c->neu.l) return FALSE;
-    for (; i < e; i++) {
-        const char *s = k->l[i];
-        if (*s == '-') c->old.l[c->old.n++] = s + 1;
-        else if (*s == '+') c->neu.l[c->neu.n++] = s + 1;
-        else if (*s == ';') c->place = s;
-    }
-    *at = e;
-    return TRUE;
-}
-
-static LONG find_line(const Text *t, const char *s)            /* the last one like it */
-{
-    LONG i;
-    for (i = t->n; i-- > 0; ) if (eq(t->l[i], s)) return i;
-    return -1;
-}
-
-BOOL tx_kit_put(const char *kitfile, const char *target, const char *out, BOOL *changed)
-{
-    Text k, t, n;
-    KitChange c;
-    LONG at = 0, i, x, pos, del;
-    BFile b;
-    BOOL ok;
-    *changed = FALSE;
-    memset(&t, 0, sizeof(t));
-    if (!read_text(kitfile, &k) || (plat_exists(target) && !read_text(target, &t))) return FALSE;
-    while (next_change(&k, &at, &c)) {
-        UBYTE *w = (UBYTE *)get((ULONG)t.n + 1);
-        BOOL there = FALSE;
-        if (!w) return FALSE;
-        blocked(&t, w);
-        pos = -1; del = 0;
-        for (i = 0; c.neu.n && i + c.neu.n <= t.n && !there; i++)
-            if (same_at(&t, i, &c.neu, 0, c.neu.n)) {
-                for (x = 0; x < c.neu.n && w[i + x]; x++) ;
-                if (x == c.neu.n) there = TRUE;
-                else if (pos < 0 && !x) { pos = i; del = c.neu.n; }   /* there, but for all machines: blocked now */
-            }
-        if (there) { pos = -1; del = 0; }
-        if (pos < 0)
-        for (i = 0; c.old.n && i + c.old.n <= t.n && pos < 0; i++) if (same_at(&t, i, &c.old, 0, c.old.n)) { pos = i; del = c.old.n; }
-        if (there ? !del : !c.neu.n && !del) continue;         /* it is as the kit wants it */
-        if (pos < 0 && c.place && word(c.place, ";BEFORE")) pos = find_line(&t, c.place + 8);
-        if (pos < 0 && c.place && word(c.place, ";AFTER")) {
-            char *e;
-            LONG skip = (LONG)strtoul(c.place + 7, &e, 10);
-            pos = *e ? find_line(&t, e + 1) : -1;
-            if (pos >= 0) for (pos++; skip-- > 0 && pos < t.n && weak(t.l[pos]); pos++) ;
-        }
-        if (pos < 0) {
-            for (pos = t.n; pos && (!llen(t.l[pos - 1]) || word(t.l[pos - 1], "EndCLI") || word(t.l[pos - 1], "EndShell")); pos--) ;
-            if (pos < t.n && !llen(t.l[pos])) pos = t.n;       /* only empty lines after it */
-        }
-        n.l = (const char **)get((ULONG)(t.n + c.neu.n + 3) * sizeof(char *));
-        if (!n.l) return FALSE;
-        if (!del) while (pos && pos < t.n && w[pos] && w[pos - 1] && !word(t.l[pos - 1], ";ENDNOSYNC")) pos++;     /* not into another blocked part */
-        n.have = TRUE; n.n = 0;
-        for (i = 0; i < pos; i++) n.l[n.n++] = t.l[i];
-        if (c.neu.n && !there) {
-            n.l[n.n++] = ";NOSYNC";
-            for (x = 0; x < c.neu.n; x++) n.l[n.n++] = c.neu.l[x];
-            n.l[n.n++] = ";ENDNOSYNC";
-        }
-        for (i = pos + del; i < t.n; i++) n.l[n.n++] = t.l[i];
-        t = n;
-        *changed = TRUE;
-    }
-    if (nomem) return FALSE;
-    if (!*changed) return TRUE;
-    if (!bf_open(&b, out, PF_WRITE, 2048)) return FALSE;
-    for (ok = TRUE, i = 0; ok && i < t.n; i++) ok = ln(&b, "", t.l[i]);
-    return bf_close(&b) && ok;
-}
-
-BOOL tx_kit_state(const char *state, const char *path, const char *kitfile)
-{
-    Text k;
-    KitChange c;
-    File *f = NULL;
-    LONG at = 0, i, x;
-    BOOL any = FALSE;
-    if (!plat_exists(state)) return TRUE;
-    tx_free();
-    if (!read_text(kitfile, &k)) return FALSE;
-    if (!rd_state(state)) return TRUE;                         /* damaged: that is said when it is used */
-    for (i = 0; i < nfiles; i++) if (!ab_stricmp(files[i].path, path) && files[i].state) f = &files[i];
-    while (f && next_change(&k, &at, &c)) {
-        if (!c.old.n) continue;
-        for (i = 0; i + c.old.n <= f->lb.n; i++) {
-            if (!same_at(&f->lb, i, &c.old, 0, c.old.n)) continue;
-            for (x = i; x + c.old.n < f->lb.n; x++) f->lb.l[x] = f->lb.l[x + c.old.n];
-            f->lb.n -= c.old.n;
-            any = TRUE;
-            break;
-        }
-    }
-    return !nomem && (!any || wr_state(state));
 }

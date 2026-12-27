@@ -26,7 +26,8 @@ only one machine needs. An emulated Amiga is a good choice.
 
 1. Install AmigaOS and the software everybody shall have. Leave out graphics card, sound
    card and network drivers: they come later, on the machines that need them.
-2. Start SetupSync and press **Settings...**
+2. Start SetupSync. The first time it opens **Settings** by itself; the other buttons are
+   grey until this is filled in and saved.
    * **Name**: a name for this machine, for example `Template`.
    * **Master**: the drawer on the server.
    * The ticked groups (screenmodes, network, CPU libraries ...) are kept per machine.
@@ -52,7 +53,7 @@ Do this on the template, or on any machine that can reach the master.
    * **Ground only**: the later things come with Update on that machine.
 4. Make the partition bootable (or add it to your boot menu) and start from it.
 
-An Amiga that is installed already can join as well: press **Settings...** there, enter a
+An Amiga that is installed already can join as well: start SetupSync there, enter a
 name and the same master, then **Update...** It must have the same AmigaOS version. Look
 through the list with care the first time.
 
@@ -64,13 +65,15 @@ through the list with care the first time.
    * a **tick** means it is taken, a drawer with all that is in it;
    * a **+** on a drawer means only what is ticked in it;
    * a **double click on the +** takes ALL files in that drawer, also later ones.
-4. Press **Go on...** and choose:
-   * **Ignore pack**: this machine keeps these files for itself. Nothing is copied.
-   * **Install pack**: the same, and a copy is saved on the master under a name such as
-     `RTG`. Other machines get it with **Install pack...**
+4. Press **Go on...** and **Ignore them**: this machine keeps these files for itself. Nothing
+   is copied.
 5. Press **Check** again: 0 to publish.
 
 You can press **Create diff...** again whenever you have installed more of this kind.
+
+Another machine that needs the same drivers gets them from their own installer. Everything
+that is copied between machines goes through **Publish** and **Update**, in order, so that
+nothing arrives without what it depends on.
 
 ## 4. Every day: Publish and Update
 
@@ -101,7 +104,7 @@ added, changed or removed are sent. Lines for one machine only go between these 
    * **All machines**: the master goes back too, and the others follow at their next Update.
 
 This also removes software that was installed on this very machine, if it was published.
-Ignore packs, install packs and things you never published are left alone. Nothing is lost
+What this machine ignores and things you never published are left alone. Nothing is lost
 on the master: you can go forward to a newer revision again.
 
 Restart before you roll back programs that have been running, or a drawer in use may stay
@@ -112,7 +115,6 @@ behind, empty.
 | Button | Use |
 |---|---|
 | Settings... > Never touch... | Files and drawers this machine never syncs. Untick something from the ignore pack to sync it again |
-| Install pack... | Install a pack from the master, or delete one from the master |
 | Master... | Take files out of the master without deleting them on any machine |
 | System... | Work on another partition than the one you started from |
 | History | All revisions of the master |
@@ -120,6 +122,12 @@ behind, empty.
 
 `SetupSync HELP` in a Shell lists the commands: everything can be done there as well.
 `SetupSync UNDO` takes back the last thing SetupSync did on this machine.
+
+## Coming from V0.2
+
+Install packs are gone. On a machine that has one its files stay, and are still not synced.
+To sync them like all else, untick them in **Settings... > Never touch...** and publish them.
+The drawer `Kits` on the master is not used any more; delete it when no machine runs V0.2.
 
 ## Other languages
 

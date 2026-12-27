@@ -3,8 +3,8 @@
  *
  *   what is known about this machine and the master
  *   Check  Publish...  Update...  Roll back...  Settings...
- *   Create kit...  Install kit...  New machine  Ground...  Master...
- *   System...  History  About  Stop
+ *   Create diff...  New machine  Ground...  Master...  System...
+ *   History  About  Stop
  *   log, status line
  *
  * The work runs synchronously; the Report callbacks read the window's
@@ -38,10 +38,10 @@
 
 #define MAX_LINES 1000
 #define NINFO     4
-#define NBUTTONS  14
+#define NBUTTONS  13
 #define NCOLS     5
 
-enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_KIT, GID_ADDKIT, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_STOP,
+enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_STOP,
        GID_INFO, GID_LOG };
 enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_GROUP = 220 };
 
@@ -303,9 +303,20 @@ static void gr_progress(Report *r, const char *what, ULONG files, ABQ bytes)
 
 static BOOL gr_aborted(Report *r) { (void)r; poll(gui); return gui->stop; }
 
-static void busy(struct Gui *g, BOOL on, const char *what)
+/* Stop only while it works; without a master only what does not need one. */
+static BOOL linked(const struct Gui *g) { return g->have && g->m.master[0]; }
+static void set_buttons(struct Gui *g)
 {
     LONG i;
+    for (i = 0; i < NBUTTONS; i++) {
+        LONG id = GID_CHECK + i;
+        BOOL can = id == GID_STOP ? g->busy : !g->busy && (linked(g) || id == GID_SETTINGS || id == GID_ABOUT);
+        tag_set(g->g_btn[i], g->win, GA_Disabled, !can);
+    }
+}
+
+static void busy(struct Gui *g, BOOL on, const char *what)
+{
     g->busy = on;
     if (on) {
         memset(&g->rep, 0, sizeof(g->rep));
@@ -316,7 +327,7 @@ static void busy(struct Gui *g, BOOL on, const char *what)
         g->total_kb = g->total_n = 0;
         g->sum[0] = 0;
     }
-    for (i = 0; i < NBUTTONS; i++) tag_set(g->g_btn[i], g->win, GA_Disabled, (i == NBUTTONS - 1) ? !on : on);
+    set_buttons(g);
     if (!on) { attach(g); set_bar(g, -2); }
     set_status(g, on ? what : g->stop ? GS(MSG_STOPPED) : g->rep.errors ? GS(MSG_FAILED_SEE_ABOVE) : GS(MSG_READY));
 }
@@ -355,6 +366,7 @@ static void show_info(struct Gui *g)
     k = un_find(data, a, sizeof(a));
     ab_strlcat(g->info[3], k == UN_PLAN ? GS(MSG_UPDATE_INTERRUPTED) : k == UN_UNDOING ? GS(MSG_UNDO_INTERRUPTED) : "", sizeof(g->info[3]));
     for (i = 0; i < NINFO; i++) tag_set(g->g_info[i], g->win, GTTX_Text, (IPTR)g->info[i]);
+    set_buttons(g);
 }
 
 static void load_system(struct Gui *g)
@@ -367,7 +379,6 @@ static void load_system(struct Gui *g)
     g->have = r == 1;
     if (r < 0) { mc_init(&g->m); add_line(g, GS(MSG_ERROR_THE_SETTINGS_IN_S)); }
     show_info(g);
-    if (!g->have) add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR));
 }
 
 /* ---- settings, and a new machine ---------------------------------------------------------- */
@@ -530,6 +541,13 @@ static BOOL settings(struct Gui *g)
     return ok;
 }
 
+/* A system without settings: nothing works before they are made, so begin there. */
+static void begin(struct Gui *g)
+{
+    load_system(g);
+    if (!linked(g) && !settings(g)) add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR));
+}
+
 /* ---- the work ------------------------------------------------------------------------------- */
 #define W_CHECK   0
 #define W_ROLL    5
@@ -611,107 +629,12 @@ static BOOL settled(struct Gui *g)
     return ok && k != UN_UNDOING;                        /* after an undo: look again first */
 }
 
-/* ---- kits --------------------------------------------------------------------------- */
-typedef struct { char name[MAXKITS][KIT_LEN]; LONG n; } Names;
-static Names chosen;                                       /* to install */
-
-static BOOL name_fn(void *ud, const char *name)
-{
-    Names *k = (Names *)ud;
-    LONG i;
-    if (k->n == MAXKITS) return FALSE;
-    for (i = k->n++; i && ss_pathcmp(k->name[i - 1], name) > 0; i--) strcpy(k->name[i], k->name[i - 1]);
-    ab_strlcpy(k->name[i], name, KIT_LEN);
-    return TRUE;
-}
-
-/* The ticked ones go off the master. */
-static void delete_kits(struct Gui *g, const char *master, Review *rv, const Names *k)
-{
-    char what[KIT_LEN + 16];
-    LONG i, n = 0;
-    for (i = 0; i < k->n; i++) if (rv_on(rv, k->name[i])) { snprintf(what, sizeof(what), "%s", k->name[i]); n++; }
-    if (!n) { ui_ask(g->win, GS(MSG_TICK_THE_INSTALL_PACKS_TO), "", GS(MSG_OK)); return; }
-    if (n > 1) snprintf(what, sizeof(what), GS(MSG_INSTALL_PACKS), (long)n);
-    if (!ui_ask(g->win, GS(MSG_DELETE_FROM_THE_MASTER_NO), what, GS(MSG_DELETE_CANCEL))) return;
-    busy(g, TRUE, GS(MSG_DELETING));
-    for (i = 0; i < k->n; i++) if (rv_on(rv, k->name[i]) && !ss_kit_delete(master, g->m.name, k->name[i], &g->rep)) {
-        ui_ask(g->win, GS(MSG_THE_INSTALL_PACK_WAS_NOT), k->name[i], GS(MSG_OK));
-        break;
-    }
-    busy(g, FALSE, NULL);
-}
-
-/* Choose of the kits on the master; sys NULL = a new machine.  FALSE: called off. */
-static BOOL pick_kits(struct Gui *g, const char *sys, const char *master, const char *go)
-{
-    Names *k = (Names *)mem_alloc(sizeof(Names));
-    BOOL ok = FALSE, never, again = TRUE;
-    LONG i;
-    chosen.n = 0;
-    while (again) {
-        Review *rv = rv_new();
-        again = ok = FALSE;
-        if (k) k->n = 0;
-        if (!k || !rv || !ss_kit_list(master, name_fn, k)) ui_ask(g->win, GS(MSG_CANNOT_READ_THE_INSTALL_PACKS), master, GS(MSG_OK));
-        else if (!k->n) ok = TRUE;
-        else {
-            for (i = 0, ok = TRUE; i < k->n && ok; i++) {
-                ULONG here = sys ? ss_kit_here(sys, k->name[i]) : 0;
-                const char *t = !here ? "" : here == (ULONG)ss_kit_there(master, k->name[i]) ? GS(MSG_ON_THIS_MACHINE) : GS(MSG_ON_THIS_MACHINE_AN_OLDER);
-                ok = rv_add(rv, k->name[i], REC_DIR, 0, t, RK_ASK, FALSE);
-            }
-            rv_plain(rv, GS(MSG_TICK_THE_INSTALL_PACKS_THIS));
-            if (sys) rv_button(rv, GS(MSG_DELETE));
-            ok = ok && rv_run(rv, &g->e, sys ? GS(MSG_INSTALL_PACKS_2) : GS(MSG_INSTALL_PACKS_FOR_THE_NEW), go, NULL, 0, &g->m, &never);
-            drain(g);
-            if (ok && rv_extra(rv)) { delete_kits(g, master, rv, k); again = TRUE; }
-            else if (ok) for (i = 0; i < k->n; i++) if (rv_on(rv, k->name[i])) name_fn(&chosen, k->name[i]);
-        }
-        if (rv) rv_free(rv);
-    }
-    if (k) mem_free(k);
-    return ok;
-}
-
-/* Those chosen; TRUE: all are there. */
-static BOOL put_kits(struct Gui *g, const char *sys, Machine *m)
-{
-    static Sync s;
-    static Pick p;
-    LONG i, failed;
-    for (i = 0; i < chosen.n; i++) {
-        char what[60];
-        snprintf(what, sizeof(what), GS(MSG_INSTALL_PACK), chosen.name[i]);
-        ss_open(&s, &p, sys, NULL, m, FALSE, &g->rep);
-        s.phase = gr_phase;
-        gr_phase(what);
-        if (!ss_kit_install(&s, &p, chosen.name[i], &failed) || failed) return FALSE;
-    }
-    return TRUE;
-}
-
-static void install_kit(struct Gui *g)
-{
-    BOOL ok;
-    if (!g->have || !g->m.master[0]) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
-    if (!settled(g) || !pick_kits(g, g->sys, g->m.master, GS(MSG_INSTALL))) return;
-    if (!chosen.n) { rep_msg(&g->rep, RL_INFO, GS(MSG_NO_INSTALL_PACK_WAS_CHOSEN_OR)); attach(g); return; }
-    if (!ui_ask(g->win, GS(MSG_THE_FILES_OF_THE_INSTALL_PACKS), g->sys, GS(MSG_INSTALL_CANCEL))) return;
-    busy(g, TRUE, GS(MSG_INSTALLING_INSTALL_PACKS));
-    g->sum[0] = 0;
-    ok = put_kits(g, g->sys, &g->m);
-    if (ok) rep_msg(&g->rep, RL_INFO, GS(MSG_RESTART_THE_AMIGA_BEFORE_YOU_GO));
-    busy(g, FALSE, NULL);
-    show_info(g);
-    finished(g, ok);
-}
-
+/* ---- Create diff ----------------------------------------------------------------------- */
 static BOOL nothing(void *ud, const Diff *d) { (void)ud; (void)d; return TRUE; }
-static BOOL kit_collect(void *ud, const Diff *d)
+static BOOL diff_collect(void *ud, const Diff *d)
 {
     Collect *c = (Collect *)ud;
-    LONG f = ss_kit_found(d);
+    LONG f = ss_own_found(d);
     const SRec *r = d->own ? d->own : d->scan;
     if (!f) return TRUE;
     if (rv_add(c->rv, d->path, r->type, r->size, f == 2 ? GS(MSG_CHANGED_ON_THE_MASTER_TOO) : d->starter || d->master ? GS(MSG_CHANGED) : GS(MSG_NEW), f == 2 ? RK_ASK : RK_CHANGE, FALSE)) return TRUE;
@@ -719,71 +642,18 @@ static BOOL kit_collect(void *ud, const Diff *d)
     return FALSE;
 }
 
-/* The name of an install pack; TRUE: it can be made. */
-static BOOL ask_pack(struct Gui *g, Sync *s, char *name)
-{
-    const TreeEnv *e = &g->e;
-    struct Gadget *gl = NULL, *prev, *str;
-    struct NewGadget ng;
-    struct Window *w;
-    UWORD pad = 4, ww = 420, lw = (UWORD)(textw(g, GS(MSG_NAME)) + 12), y = e->bor_t + pad, bw = (UWORD)((ww - e->bor_l - e->bor_r - 3 * pad) / 2);
-    BOOL ok = FALSE, done = FALSE;
-    LONG i;
-    memset(&ng, 0, sizeof(ng));
-    ng.ng_VisualInfo = e->vi;
-    ng.ng_TextAttr = e->scr->Font;
-    prev = CreateContext(&gl);
-    ng.ng_LeftEdge = e->bor_l + pad + lw; ng.ng_TopEdge = y; ng.ng_Width = ww - e->bor_l - e->bor_r - 2 * pad - lw; ng.ng_Height = e->fh + 6;
-    prev = str = mk(prev, &ng, STRING_KIND, GS(MSG_NAME), FID_NAME, PLACETEXT_LEFT, GTST_String, (IPTR)name, GTST_MaxChars, KIT_LEN - 1);
-    y += e->fh + 6 + pad;
-    ng.ng_LeftEdge = e->bor_l + pad; ng.ng_TopEdge = y; ng.ng_Width = bw; ng.ng_Height = e->fh + 4;
-    prev = mk(prev, &ng, BUTTON_KIND, GS(MSG_CANCEL), FID_CANCEL, PLACETEXT_IN, 0, 0, 0, 0);
-    ng.ng_LeftEdge += bw + pad;
-    prev = mk(prev, &ng, BUTTON_KIND, GS(MSG_CREATE), FID_OK, PLACETEXT_IN, 0, 0, 0, 0);
-    w = prev ? open_window(g, GS(MSG_NAME_OF_THE_INSTALL_PACK_FOR), ww, (UWORD)(y + e->fh + 4 + pad + e->bor_b), gl) : NULL;
-    while (w && !done) {
-        struct IntuiMessage *im;
-        WaitPort(w->UserPort);
-        while (!done && (im = GT_GetIMsg(w->UserPort)) != NULL) {
-            ULONG cls = im->Class;
-            struct Gadget *gad = (struct Gadget *)im->IAddress;
-            BOOL here = FALSE;
-            GT_ReplyIMsg(im);
-            if (cls == IDCMP_CLOSEWINDOW) { done = TRUE; break; }
-            if (cls == IDCMP_REFRESHWINDOW) { GT_BeginRefresh(w); GT_EndRefresh(w, TRUE); continue; }
-            if (cls != IDCMP_GADGETUP || gad->GadgetID == FID_NAME) continue;
-            if (gad->GadgetID == FID_CANCEL) { done = TRUE; break; }
-            ab_strlcpy(name, (const char *)((struct StringInfo *)str->SpecialInfo)->Buffer, KIT_LEN);
-            ab_trim(name);
-            if (!ss_kit_name(name)) { ui_ask(w, GS(MSG_GIVE_IT_A_NAME_FOR_EXAMPLE_RTG), "", GS(MSG_OK)); continue; }
-            for (i = 0; i < ss_kits(); i++) if (!ab_stricmp(ss_kitname(i), name)) here = TRUE;
-            if (here ? !ui_ask(w, GS(MSG_THIS_MACHINE_HAS_THE_INSTALL), name, GS(MSG_MAKE_IT_AGAIN_CANCEL))
-                     : ss_kit_there(s->master, name) > 0 && !ui_ask(w, GS(MSG_THE_MASTER_HAS_AN_INSTALL_PACK), name, GS(MSG_OK_CANCEL))) continue;
-            if (!here && ss_kit_there(s->master, name) > 0) continue;
-            ok = done = TRUE;
-        }
-    }
-    if (w) CloseWindow(w);
-    if (gl) FreeGadgets(gl);
-    drain(g);
-    return ok;
-}
-
-static void create_kit(struct Gui *g)
+static void create_diff(struct Gui *g)
 {
     static Sync s;
     static Pick p;
-    static char name[KIT_LEN];
     ScanStats st;
     Collect c;
     RvTotals t;
     LONG i;
-    BOOL ok = FALSE, never, go = FALSE, called_off = FALSE, pack = FALSE;
-    LONG packs = 0;
-    if (!g->have || !g->m.master[0]) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
+    BOOL ok = FALSE, never, go = FALSE, called_off = FALSE;
+    if (!linked(g)) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
     if (!settled(g)) return;
     memset(&c, 0, sizeof(c));
-    name[0] = 0;
     busy(g, TRUE, GS(MSG_LOOKING_WHAT_IS_DIFFERENT));
     ss_open(&s, &p, g->sys, NULL, &g->m, FALSE, &g->rep);
     s.kit = TRUE;
@@ -793,8 +663,8 @@ static void create_kit(struct Gui *g)
     if (!s.have_state) { rep_msg(&g->rep, RL_ERROR, GS(MSG_THIS_MACHINE_WAS_NEVER_COMPARED)); goto out; }
     c.rv = rv_new();
     if (!c.rv) { rep_msg(&g->rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); goto out; }
-    rv_kit(c.rv);
-    if (!ss_walk(&s, nothing, NULL) || !tx_plan(&s, FALSE) || !ss_walk(&s, kit_collect, &c)) {
+    rv_diff(c.rv);
+    if (!ss_walk(&s, nothing, NULL) || !tx_plan(&s, FALSE) || !ss_walk(&s, diff_collect, &c)) {
         if (c.fail) rep_msg(&g->rep, RL_ERROR, GS(MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST));
         goto out;
     }
@@ -802,27 +672,16 @@ static void create_kit(struct Gui *g)
         LineInfo f;
         if (tx_info(i, &f) && !f.whole && !rv_lines(c.rv, i + 1, &f)) { rep_msg(&g->rep, RL_ERROR, GS(MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST_2)); goto out; }
     }
-    for (i = 0; i < ss_kits(); i++) if (ab_stricmp(ss_kitname(i), SS_IGNORED)) {
-        packs++;
-        rep_msg(&g->rep, RL_INFO, GS(MSG_ON_THIS_MACHINE_INSTALL_PACK), ss_kitname(i));
-        ab_strlcpy(name, ss_kitname(i), sizeof(name));
-    }
-    if (packs != 1) name[0] = 0;
     rv_totals(c.rv, &t);
-    if (!t.changes) {
-        if (!packs) { rep_msg(&g->rep, RL_INFO, GS(MSG_NOTHING_NEW_ALL_THIS_MACHINE)); ok = TRUE; goto out; }
-        if (!ui_ask(g->win, GS(MSG_NOTHING_NEW_WAS_FOUND_IF), "", GS(MSG_MAKE_IT_AGAIN_CANCEL))) { ok = TRUE; goto out; }
-        go = pack = ask_pack(g, &s, name);
-    } else for (;;) {
+    if (!t.changes) { rep_msg(&g->rep, RL_INFO, GS(MSG_NOTHING_NEW_ALL_THIS_MACHINE)); ok = TRUE; goto out; }
+    for (;;) {
         char n[24];
         set_status(g, GS(MSG_LOOK_THROUGH_THE_LIST));
         if (!(go = rv_run(c.rv, &g->e, GS(MSG_WHAT_THIS_MACHINE_HAS_AND_THE), GS(MSG_GO_ON_DOTS), NULL, 0, &g->m, &never))) break;
         rv_totals(c.rv, &t);
         if (!t.ticked) { ui_ask(g->win, GS(MSG_NOTHING_IS_TICKED), "", GS(MSG_OK)); continue; }
         snprintf(n, sizeof(n), "%lu", (unsigned long)t.ticked);
-        i = ui_ask(g->win, GS(MSG_WHAT_SHALL_BE_DONE_WITH_THE), n, GS(MSG_IGNORE_PACK_INSTALL_PACK_BACK));
-        if (i == 1) break;
-        if (i == 2 && (pack = ask_pack(g, &s, name))) break;
+        if (ui_ask(g->win, GS(MSG_SHALL_THIS_MACHINE_IGNORE_THE), n, GS(MSG_IGNORE_THEM_BACK_TO_THE_LIST))) break;
     }
     drain(g);
     if (!go) { called_off = TRUE; goto out; }
@@ -833,8 +692,8 @@ static void create_kit(struct Gui *g)
     g->sum[0] = 0;
     g->total_kb = (ULONG)(t.bytes >> 10);
     g->total_n = t.ticked;
-    if (pack) { gr_phase(GS(MSG_STEP_1_OF_2_SENDING)); ok = ss_kit_make(&s, &p, rv_lineon, name); }
-    else { gr_phase(GS(MSG_WRITING_THE_IGNORE_PACK)); ok = ss_ignore(&s, &p, rv_lineon); }
+    gr_phase(GS(MSG_WRITING_THE_IGNORE_PACK));
+    ok = ss_ignore(&s, &p, rv_lineon);
 out:
     if (c.rv) rv_free(c.rv);
     busy(g, FALSE, NULL);
@@ -969,10 +828,6 @@ static BOOL work(struct Gui *g, LONG what, const char *sys, Machine *m, BOOL gro
         }
         if (ok) ms_machine(s.master, m, (ULONG)s.cur, TRUE);
         if (ok && what != W_DEPLOY && t.system) rep_msg(&g->rep, RL_INFO, GS(MSG_FILES_OF_THE_SYSTEM_WERE));
-        if (ok && what == W_DEPLOY && chosen.n && !put_kits(g, sys, m)) {
-            rep_msg(&g->rep, RL_ERROR, GS(MSG_THE_INSTALLATION_IS_ON_BUT_NOT), sys);
-            ok = FALSE;
-        }
         if (ok && what == W_DEPLOY) {
             rep_msg(&g->rep, RL_INFO, GS(MSG_IS_READY_ADD_IT_TO), sys);
         }
@@ -996,7 +851,7 @@ out:
 /* Settings and an interrupted update first, then the work. */
 static void start(struct Gui *g, LONG what)
 {
-    if ((!g->have || !g->m.master[0]) && !settings(g)) return;
+    if (!linked(g) && !settings(g)) return;
     if (!settled(g)) return;
     if (what == W_STARTER) {
         LONG cur;
@@ -1035,7 +890,7 @@ static void roll_back(struct Gui *g)
     char pick[80];
     const char *p = pick;
     LONG to = 0;
-    if (!g->have || !g->m.master[0]) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
+    if (!linked(g)) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
     if (!settled(g)) return;
     v = (Revs *)mem_alloc(sizeof(Revs));
     if (!v) return;
@@ -1081,7 +936,6 @@ static void new_machine(struct Gui *g)
                 all = ui_ask(g->win, GS(MSG_THE_MASTER_IS_AT_REVISION_CATCH), n, GS(MSG_CATCH_UP_ALL_GROUND_ONLY_CANCEL));
                 if (!all) { rep_msg(&g->rep, RL_INFO, GS(MSG_CALLED_OFF_NOTHING_WAS_CHANGED)); mem_free(m); return; }
             }
-            if (ok && !pick_kits(g, NULL, m->master, GS(MSG_GO_ON_DOTS))) { rep_msg(&g->rep, RL_INFO, GS(MSG_CALLED_OFF_NOTHING_WAS_CHANGED)); attach(g); mem_free(m); return; }
             if (ok) work(g, W_DEPLOY, target, m, id[0] != 0, all == 1);
         }
         if (!ok) finished(g, FALSE);
@@ -1102,12 +956,17 @@ static void history(struct Gui *g)
 
 static void choose_system(struct Gui *g)
 {
-    char p[256];
+    char p[256], was[256];
     if (!tree_pick(&g->e, GS(MSG_WHICH_SYSTEM_TO_WORK_ON), g->sys, p, sizeof(p))) { drain(g); return; }
     drain(g);
     if (!plat_exists(p)) { ui_ask(g->win, GS(MSG_CANNOT_FIND_2), p, GS(MSG_OK)); return; }
+    ab_strlcpy(was, g->sys, sizeof(was));
     ab_strlcpy(g->sys, p, sizeof(g->sys));
-    load_system(g);
+    begin(g);
+    if (!linked(g)) {                                    /* not set up: back, System... is grey there */
+        ab_strlcpy(g->sys, was, sizeof(g->sys));
+        load_system(g);
+    }
 }
 
 static void about(struct Gui *g)
@@ -1171,7 +1030,7 @@ static void master(struct Gui *g)
 static BOOL build_main(struct Gui *g)
 {
     static const UWORD label[NBUTTONS] = { MSG_CHECK, MSG_PUBLISH_2, MSG_UPDATE_2, MSG_ROLL_BACK, MSG_SETTINGS,
-                                                 MSG_CREATE_DIFF, MSG_INSTALL_PACK_2, MSG_NEW_MACHINE, MSG_GROUND, MSG_MASTER_3,
+                                                 MSG_CREATE_DIFF, MSG_NEW_MACHINE, MSG_GROUND, MSG_MASTER_3,
                                                  MSG_SYSTEM_2, MSG_HISTORY, MSG_ABOUT, MSG_STOP };
     const TreeEnv *e = &g->e;
     struct Gadget *prev;
@@ -1244,7 +1103,7 @@ int gui_run(const char *sys)
     if (!build_main(g)) { rc = 20; goto done; }
     draw_bar(g);
     set_status(g, GS(MSG_READY));
-    load_system(g);
+    begin(g);
 
     while (!g->quit) {
         struct IntuiMessage *m;
@@ -1267,8 +1126,7 @@ int gui_run(const char *sys)
                 case GID_HISTORY:  history(g); break;
                 case GID_ABOUT:    about(g); break;
                 case GID_MASTER:   master(g); break;
-                case GID_KIT:      create_kit(g); break;
-                case GID_ADDKIT:   install_kit(g); break;
+                case GID_DIFF:     create_diff(g); break;
             }
         }
     }

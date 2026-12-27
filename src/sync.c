@@ -1019,95 +1019,24 @@ out:
     return ok;
 }
 
-/* ---- kits ----------------------------------------------------------------------------- */
-/* On the master a kit is a small master of its own: Kits/<name>/Revs, where
- * every version holds all its files.  On a machine that has it, its list is
- * in S/SetupSync/Kits: what is in the list is not synced (rules.c).
+/* ---- what this machine ignores -------------------------------------------------------- */
+/* A list in S/SetupSync/Kits: what is in it is not synced (rules.c).  V0.2 had
+ * "install packs" as well, more lists of that kind; those count as before.
  *
- * A drawer in the list is in the kit with all that ever comes into it.  One
- * marked SRF_OUT is only there because something in it is. */
-#define KIT_ROOM (KIT_LEN + 8)
+ * A drawer in the list is in it with all that ever comes into it.  One marked
+ * SRF_OUT is only there because something in it is. */
+#define LISTFILE SS_DATADIR "/" SS_KITDIR "/" SS_IGNORED ".cat"          /* below SYS: */
 
-BOOL ss_kit_name(const char *n)
+/* How often it was written; 0 = there is none. */
+static ULONG list_version(const char *sys)
 {
-    ULONG l = strlen(n);
-    if (!l || l >= KIT_LEN || pat_is_wild(n) || n[0] == '.' || !ab_stricmp(n, SS_IGNORED)) return FALSE;
-    for (; *n; n++) if (*n == '/' || *n == ':' || *n == '|' || *n == '"' || (UBYTE)*n < 32) return FALSE;
-    return TRUE;
-}
-
-static void kit_dir(const char *master, const char *name, char *buf, ULONG size)
-{
-    ab_join(buf, size, master, SS_KITDIR);
-    if (name) ab_join(buf, size, buf, name);
-}
-
-static void kit_file(const char *name, char *buf)           /* below SYS: */
-{
-    snprintf(buf, sizeof(SS_DATADIR) + sizeof(SS_KITDIR) + KIT_ROOM, "%s/%s/%s.cat", SS_DATADIR, SS_KITDIR, name);
-}
-#define KITFILE (sizeof(SS_DATADIR) + sizeof(SS_KITDIR) + KIT_ROOM)
-
-typedef struct { KitFn fn; void *ud; const char *dir; } KitList;
-static BOOL kits_fn(void *ud, const PInfo *pi)
-{
-    KitList *k = (KitList *)ud;
     char p[AB_PATHLEN];
-    if (pi->type != REC_DIR || !ss_kit_name(pi->name)) return TRUE;
-    ab_join(p, sizeof(p), k->dir, pi->name);
-    return ms_current(p, NULL) > 0 ? k->fn(k->ud, pi->name) : TRUE;
-}
-
-BOOL ss_kit_list(const char *master, KitFn fn, void *ud)
-{
-    char dir[AB_PATHLEN];
-    KitList k;
-    kit_dir(master, NULL, dir, sizeof(dir));
-    if (!plat_exists(dir)) return TRUE;
-    k.fn = fn; k.ud = ud; k.dir = dir;
-    return !plat_scandir(dir, kits_fn, &k);
-}
-
-/* The version of it: here (its list), and on the master.  0 = none. */
-ULONG ss_kit_here(const char *sys, const char *name)
-{
-    char f[KITFILE], p[AB_PATHLEN];
     ULONG rev = 0;
-    kit_file(name, f);
-    ab_join(p, sizeof(p), sys, f);
+    ab_join(p, sizeof(p), sys, LISTFILE);
     return plat_exists(p) && ss_revof(p, &rev, NULL) ? rev : 0;
 }
-LONG ss_kit_there(const char *master, const char *name)
-{
-    char p[AB_PATHLEN];
-    kit_dir(master, name, p, sizeof(p));
-    return plat_exists(p) ? ms_current(p, NULL) : 0;
-}
 
-/* Off the master.  A machine that has it keeps its files, and its list.  It
- * is renamed first, so that no half of it is ever offered. */
-#define KIT_GONE ".deleted"
-BOOL ss_kit_delete(const char *master, const char *machine, const char *name, Report *rep)
-{
-    char p[AB_PATHLEN], gone[AB_PATHLEN];
-    BOOL ok;
-    kit_dir(master, name, p, sizeof(p));
-    kit_dir(master, KIT_GONE, gone, sizeof(gone));
-    if (!ss_kit_name(name) || !plat_exists(p)) { rep_msg(rep, RL_ERROR, GS(MSG_THERE_IS_NO_INSTALL_PACK_ON_THE_2), name); return FALSE; }
-    if (!ms_lock(master, machine, rep)) return FALSE;
-    if (plat_exists(gone)) ss_rmtree(gone);                 /* the rest of one that was interrupted */
-    ok = !plat_exists(gone) && plat_rename(p, gone);
-    if (!ok) rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_DELETE_THE_INSTALL_PACK), name);
-    else {
-        rep_msg(rep, RL_INFO, GS(MSG_THE_INSTALL_PACK_IS_DELETED), name);
-        ss_rmtree(gone);
-        if (plat_exists(gone)) rep_msg(rep, RL_WARN, GS(MSG_SOME_OF_ITS_FILES_ARE_LEFT_IN), gone);
-    }
-    ms_unlock(master);
-    return ok;
-}
-
-LONG ss_kit_found(const Diff *d)
+LONG ss_own_found(const Diff *d)
 {
     const SRec *now = d->own ? d->own : d->scan;
     if (!now || (now->flags & SRF_UNREADABLE) || d->mode == MODE_NEVER || d->out) return 0;
@@ -1119,12 +1048,10 @@ LONG ss_kit_found(const Diff *d)
 
 typedef struct {
     Build *b;
-    LONG   kit;                  /* its number when it is made again, or -1 */
+    LONG   kit;                  /* the list's number when there is one already, or -1 */
     BOOL   gather;
     char **left;                 /* found, but not wanted in it          */
     LONG   nleft, maxleft;
-    LONG   text;
-    BOOL   ignore;               /* only a list on this machine           */
     ULONG  added;
 } Make;
 
@@ -1154,8 +1081,7 @@ static BOOL something_left(const Make *m, const char *dir)
     return FALSE;
 }
 
-/* The startup lines that come before path (NULL = all). */
-/* In a drawer that goes in as a whole?  Not the startup files, they go line by line, nor what is in another pack. */
+/* In a drawer that goes in as a whole?  Not the startup files, they go line by line, nor what is in another list. */
 static LONG in_whole(const Make *m, const char *path)
 {
     LONG i, k;
@@ -1166,32 +1092,6 @@ static LONG in_whole(const Make *m, const char *path)
     return k < 0 || i ? 1 : -1;
 }
 
-static void kit_texts(Make *m, const char *path)
-{
-    Build *b = m->b;
-    const char *f;
-    while (!b->fail && (f = tx_kit_next(&m->text)) != NULL) {
-        SRec *r = b->r;
-        PInfo pi;
-        memset(r, 0, sizeof(*r));
-        snprintf(r->path, sizeof(r->path), "%s%s", TX_DIR, f);
-        if (path && ss_pathcmp(r->path, path) > 0) return;
-        ab_join(b->full, AB_PATHLEN, b->s->data, "lines.tmp");
-        if (!tx_kit_write(b->full, m->text) || !plat_examine(b->full, &pi) ||
-            vw_add(&b->w, 0, r->path, b->full, &pi, b->cr, b->s->rep) != VW_OK) {
-            rep_msg(b->s->rep, RL_ERROR, GS(MSG_STOPPED_OR_WRITING_TO_THE));
-            b->fail = TRUE;
-        }
-        plat_delete(b->full);
-        r->type = REC_FILE; r->size = b->cr->size; r->crc = b->cr->crc; r->date = pi.date;
-        r->rev = b->rev; r->vol = b->cr->vol; r->off = b->cr->off;
-        hold_free(&b->hold);                           /* nothing before it needs them */
-        put(b, &b->m, r);
-        b->count++;
-        m->text++;
-    }
-}
-
 static BOOL make_fn(void *ud, const Diff *d)
 {
     Make *m = (Make *)ud;
@@ -1199,7 +1099,7 @@ static BOOL make_fn(void *ud, const Diff *d)
     const SRec *now = d->own ? d->own : d->scan;
     LONG found, i, all;
     BOOL in;
-    if (m->ignore && (!now || (now->flags & SRF_UNREADABLE))) {     /* gone here: still ignored */
+    if (!now || (now->flags & SRF_UNREADABLE)) {     /* gone here: still ignored */
         const SRec *o = now ? now : d->master ? d->master : d->starter;
         if (m->gather || !o || m->kit < 0 || ss_in_this_kit(d->path, m->kit) < 0) return TRUE;
         hold_upto(&b->hold, d->path);
@@ -1208,19 +1108,16 @@ static BOOL make_fn(void *ud, const Diff *d)
         put(b, &b->m, b->r);
         return !b->fail;
     }
-    if (!now || (now->flags & SRF_UNREADABLE)) return TRUE;
-    found = ss_kit_found(d);
+    found = ss_own_found(d);
     in = found ? wanted(b->p, d, found) : m->kit >= 0 && ss_in_this_kit(d->path, m->kit) >= 0;
     all = in_whole(m, d->path);
     if (all > 0) in = TRUE;
     if (m->gather) return in || (!found && !all) || leave(m, d->path);
-    if (!m->ignore) kit_texts(m, d->path);
     hold_upto(&b->hold, d->path);
     if (in) {
-        Diff x = *d;
-        x.master = x.starter = NULL;                  /* every version has all its data */
-        if (m->ignore) { *b->r = *now; b->r->flags = 0; b->r->rev = 0; b->r->vol = 0; b->r->off = 0; if (found || (all && (m->kit < 0 || ss_in_this_kit(d->path, m->kit) < 0))) m->added++; }
-        else if (!store(b, &x, FALSE)) return !b->fail;
+        *b->r = *now;
+        b->r->flags = 0; b->r->rev = 0; b->r->vol = 0; b->r->off = 0;
+        if (found || (all && (m->kit < 0 || ss_in_this_kit(d->path, m->kit) < 0))) m->added++;
         if (now->type == REC_DIR && something_left(m, d->path)) b->r->flags = SRF_OUT;
         for (i = 0; i < b->hold.n; i++) { *b->r2 = *b->hold.r[i]; b->r2->flags = SRF_OUT; put(b, &b->m, b->r2); }
         hold_free(&b->hold);
@@ -1230,38 +1127,8 @@ static BOOL make_fn(void *ud, const Diff *d)
     return !b->fail;
 }
 
-/* The lines the kit had so far. */
-static BOOL had_lines(Sync *s, const char *dir, ULONG rev, const char *tmp)
-{
-    char cat[AB_PATHLEN];
-    SCat *c = (SCat *)mem_alloc(sizeof(SCat));
-    SRec *r = (SRec *)mem_alloc(sizeof(SRec));
-    MReader mr;
-    SHdr h;
-    LONG rc = -1;
-    BOOL have = mr_init(&mr, dir);
-    ms_catpath(dir, rev, cat, sizeof(cat));
-    if (c && r && have && sc_open(c, cat, &h)) {
-        while ((rc = sc_next(c, r)) == 1) {
-            PFile *o;
-            if (ab_strnicmp(r->path, TX_DIR, sizeof(TX_DIR) - 1)) continue;
-            o = pf_open(tmp, PF_WRITE);
-            rc = o && !mr_extract(&mr, r, o, s->rep) ? 1 : -1;
-            if (o) pf_close(o);
-            if (rc < 0 || !tx_kit_had(r->path + sizeof(TX_DIR) - 1, tmp)) { rc = -1; break; }
-        }
-        sc_close(c);
-    }
-    mr_free(&mr);
-    if (plat_exists(tmp)) plat_delete(tmp);
-    if (c) mem_free(c);
-    if (r) mem_free(r);
-    if (rc < 0) rep_msg(s->rep, RL_ERROR, GS(MSG_THE_INSTALL_PACK_IN_CANNOT_BE), dir);
-    return rc >= 0;
-}
-
-/* Its list is one more file that comes: Undo takes the kit away again. */
-static BOOL list_op(Build *b, const char *name, const char *cat)
+/* Its list is one more file that comes: Undo takes it away again. */
+static BOOL list_op(Build *b, const char *cat)
 {
     Op *o = b->op;
     PInfo pi;
@@ -1269,7 +1136,7 @@ static BOOL list_op(Build *b, const char *name, const char *cat)
     ab_join(dir, sizeof(dir), b->s->data, SS_KITDIR);
     if (!plat_mkdir(dir)) { b->fail = TRUE; return FALSE; }
     memset(o, 0, sizeof(*o));
-    kit_file(name, o->n.path);
+    ab_strlcpy(o->n.path, LISTFILE, sizeof(o->n.path));
     o->hasnew = TRUE;
     o->n.type = REC_FILE;
     ab_join(b->full, AB_PATHLEN, b->s->sys, o->n.path);
@@ -1296,7 +1163,7 @@ static BOOL own_place(const Sync *s)
     char d[AB_PATHLEN];
     ss_datadir(s->sys, d, sizeof(d));
     if (!ab_stricmp(d, s->data)) return TRUE;
-    rep_msg(s->rep, RL_ERROR, GS(MSG_INSTALL_PACKS_NEED_THE_USUAL));
+    rep_msg(s->rep, RL_ERROR, GS(MSG_CREATE_DIFF_NEEDS_THE_USUAL));
     return FALSE;
 }
 
@@ -1321,7 +1188,6 @@ BOOL ss_ignore(Sync *s, const Pick *p, LineSel sel)
 
     memset(&m, 0, sizeof(m));
     m.kit = -1;
-    m.ignore = TRUE;
     if (!t) { rep_msg(s->rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); return FALSE; }
     if (!diff_ok(s)) goto out;
     for (i = 0; i < ss_kits(); i++) if (!ab_stricmp(ss_kitname(i), SS_IGNORED)) m.kit = i;
@@ -1332,7 +1198,7 @@ BOOL ss_ignore(Sync *s, const Pick *p, LineSel sel)
     if (!tx_keep(p, sel, p->ud)) { rep_msg(s->rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); goto out; }
     memset(&h, 0, sizeof(h));
     plat_now(&h.date);
-    h.rev = ss_kit_here(s->sys, SS_IGNORED) + 1;
+    h.rev = list_version(s->sys) + 1;
     h.kind = SC_MASTER;
     ab_strlcpy(h.machine, s->machine, sizeof(h.machine));
     ab_join(tmp, AB_PATHLEN, s->data, "ignore.tmp");
@@ -1343,13 +1209,13 @@ BOOL ss_ignore(Sync *s, const Pick *p, LineSel sel)
     if (good) good = ss_walk(s, make_fn, &m) && !b->fail;
     if (good && !(good = sc_finish(&b->m))) rep_msg(s->rep, RL_ERROR, GS(MSG_WRITING_FAILED_DISK_FULL));
     sc_close(&b->m);
-    for (i = 0; tx_kit_next(&i); i++) n++;
+    for (i = 0; tx_kept(&i); i++) n++;
     if (good && !m.added && !n) { rep_msg(s->rep, RL_INFO, GS(MSG_NOTHING_NEW_TO_IGNORE)); ok = TRUE; good = FALSE; }
     if (good) {
         ab_join(x, AB_PATHLEN, s->data, "text.tmp");
         un[0] = 0;
         n = 0;
-        good = tx_commit(s, p, x, &n) && extra_begin(b, un) && list_op(b, SS_IGNORED, tmp);
+        good = tx_commit(s, p, x, &n) && extra_begin(b, un) && list_op(b, tmp);
         b->text = 0;
         if (good) { if (tx_blocks()) text_ops(b); good = !b->fail; }
         ok = extra_run(b, un, x, good, &failed) && !failed;
@@ -1363,273 +1229,5 @@ out:
     if (m.left) mem_free(m.left);
     if (b) build_free(b);
     mem_free(t);
-    return ok;
-}
-
-BOOL ss_kit_make(Sync *s, const Pick *p, LineSel sel, const char *name)
-{
-    char *t = (char *)mem_alloc(5 * AB_PATHLEN), *dir = t, *cat = t + AB_PATHLEN, *tmp = cat + AB_PATHLEN, *x = tmp + AB_PATHLEN, *un = x + AB_PATHLEN;
-    char stamp[AB_STAMPLEN];
-    Build *b = NULL;
-    Make m;
-    SHdr h;
-    LONG there, i, failed = 0;
-    ULONG here, files, n = 0;
-    BOOL ok = FALSE, locked = FALSE, good;
-
-    memset(&m, 0, sizeof(m));
-    m.kit = -1;
-    if (!t) { rep_msg(s->rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); return FALSE; }
-    if (!diff_ok(s)) goto out;
-    if (!ss_kit_name(name)) { rep_msg(s->rep, RL_ERROR, GS(MSG_AN_INSTALL_PACK_S_NAME_HAS_1_TO), (long)KIT_LEN - 1); goto out; }
-    for (i = 0; i < ss_kits(); i++) if (!ab_stricmp(ss_kitname(i), name)) { m.kit = i; name = ss_kitname(i); }
-    if (m.kit < 0 && ss_kits() >= MAXKITS) { rep_msg(s->rep, RL_ERROR, GS(MSG_TOO_MANY_INSTALL_PACKS_ON_THIS)); goto out; }
-    if (!ms_lock(s->master, s->machine, s->rep)) goto out;
-    locked = TRUE;
-    here = m.kit < 0 ? 0 : ss_kit_here(s->sys, name);
-    kit_dir(s->master, NULL, dir, AB_PATHLEN);
-    if (!plat_mkdir(dir)) { rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_MAKE_2), dir); goto out; }
-    kit_dir(s->master, name, dir, AB_PATHLEN);
-    ab_join(x, AB_PATHLEN, dir, "Revs");
-    if (!plat_mkdir(dir) || !plat_mkdir(x)) { rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_MAKE_2), x); goto out; }
-    there = ms_current(dir, s->rep);
-    if (there < 0) goto out;
-    if (there && m.kit < 0) { rep_msg(s->rep, RL_ERROR, GS(MSG_THE_MASTER_HAS_AN_INSTALL_PACK_2), name); goto out; }
-    if (there && here != (ULONG)there) { rep_msg(s->rep, RL_ERROR, GS(MSG_THE_MASTER_HAS_VERSION_OF_THE), (long)there, name, (unsigned long)here); goto out; }
-
-    b = build_new(s, p);
-    if (!b || b->fail) goto out;
-    m.b = b;
-    b->rev = (ULONG)there + 1;
-    ms_clean(dir, b->rev);
-    ms_catpath(dir, b->rev, cat, AB_PATHLEN);
-    ab_strlcpy(tmp, cat, AB_PATHLEN); ab_strlcat(tmp, ".tmp", AB_PATHLEN);
-    ab_join(un, AB_PATHLEN, s->data, "lines.tmp");
-    if (there && !had_lines(s, dir, (ULONG)there, un)) goto out;
-    if (!tx_keep(p, sel, p->ud)) { rep_msg(s->rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); goto out; }
-    memset(&h, 0, sizeof(h));
-    plat_now(&h.date);
-    h.rev = b->rev;
-    h.kind = SC_MASTER;
-    ab_strlcpy(h.machine, s->machine, sizeof(h.machine));
-    snprintf(stamp, sizeof(stamp), "r%06lu", (unsigned long)b->rev);
-    m.gather = TRUE;
-    good = ss_walk(s, make_fn, &m);
-    m.gather = FALSE;
-    if (good && !(good = vw_init(&b->w, x, stamp, 'F', stamp, s->xpk, s->splitmb) && sc_create(&b->m, tmp, &h))) rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_START_WRITING));
-    if (good) good = ss_walk(s, make_fn, &m) && !b->fail;
-    if (good) { kit_texts(&m, NULL); good = !b->fail; }
-    n = b->count;
-    if (good && !n) { rep_msg(s->rep, RL_ERROR, GS(MSG_NOTHING_WOULD_BE_IN_THE_INSTALL), name); good = FALSE; }
-    if (good) {
-        good = vw_finish(&b->w);
-        good = sc_finish(&b->m) && good;
-        if (!good) rep_msg(s->rep, RL_ERROR, GS(MSG_WRITING_FAILED_DISK_FULL));
-    }
-    vw_free(&b->w);
-    sc_close(&b->m);
-    if (good) phase(s, GS(MSG_STEP_2_OF_2_CHECKING));
-    good = good && ms_check(dir, tmp, b->rev, s->rep, &files) && ms_note(dir, b->rev, s->machine, "");
-    if (good && !ms_lock_mine(s->master)) { rep_msg(s->rep, RL_ERROR, GS(MSG_THE_LOCK_ON_THE_MASTER_WAS_3)); locked = FALSE; goto out; }
-    if (good && !(good = plat_rename(tmp, cat))) rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_FINISH_THE_INSTALL_PACK));
-    if (!good) { ms_clean(dir, b->rev); goto out; }
-
-    /* on the master it is ready; now this machine has it too */
-    ab_join(x, AB_PATHLEN, s->data, "text.tmp");
-    un[0] = 0;
-    good = tx_commit(s, p, x, &files) && extra_begin(b, un) && list_op(b, name, cat);
-    b->text = 0;
-    if (good) { if (tx_blocks()) text_ops(b); good = !b->fail; }
-    ok = extra_run(b, un, x, good, &failed) && !failed;
-    if (plat_exists(x)) plat_delete(x);
-    if (ok) rep_msg(s->rep, RL_INFO, GS(MSG_THE_INSTALL_PACK_VERSION_IS_ON), name, (unsigned long)b->rev, (unsigned long)n);
-    else rep_msg(s->rep, RL_ERROR, GS(MSG_THE_INSTALL_PACK_IS_ON_THE), name);
-    if (b->rev > 2) {                                 /* the one before it stays */
-        ms_catpath(dir, b->rev - 2, cat, AB_PATHLEN);
-        if (plat_exists(cat) && plat_delete(cat)) ms_clean(dir, b->rev - 2);
-    }
-out:
-    while (m.nleft) mem_free(m.left[--m.nleft]);
-    if (m.left) mem_free(m.left);
-    if (b) build_free(b);
-    if (locked) ms_unlock(s->master);
-    mem_free(t);
-    return ok;
-}
-
-/* What is at r's place now.  FALSE: nothing.  *crc is only read when it matters. */
-static BOOL now_at(Build *b, const SRec *want, SRec *r)
-{
-    PInfo pi;
-    memset(r, 0, sizeof(*r));
-    ab_join(b->full, AB_PATHLEN, b->s->sys, want->path);
-    if (!plat_examine(b->full, &pi)) return FALSE;
-    ab_strlcpy(r->path, want->path, sizeof(r->path));
-    r->type = pi.type; r->size = pi.type == REC_FILE ? pi.size : 0; r->date = pi.date;
-    r->prot = pi.prot & ~(ULONG)FIBF_ARCHIVE_BIT;
-    ab_strlcpy(r->comment, pi.comment, sizeof(r->comment));
-    if (r->type == REC_FILE) {
-        if (want->type == REC_FILE && want->size == r->size) {
-            PFile *f = pf_open(b->full, PF_READ);
-            UBYTE *buf = (UBYTE *)mem_alloc(AB_CHUNK);
-            LONG n = -1;
-            if (f && buf) while ((n = pf_read(f, buf, (LONG)AB_CHUNK)) > 0) r->crc = ab_crc32(r->crc, buf, (ULONG)n);
-            if (n < 0) r->crc = ~want->crc;
-            if (f) pf_close(f);
-            if (buf) mem_free(buf);
-        }
-    } else if (r->type != REC_DIR && plat_readlink(b->full, r->type, r->link, sizeof(r->link)) && r->type != REC_SOFTLINK) {
-        char c[AB_PATHLEN];
-        ULONG l;
-        if (plat_fullpath(b->s->sys, c, sizeof(c)) && (l = strlen(c)) != 0 && !ab_strnicmp(r->link, c, l)) {
-            if (c[l - 1] != ':' && c[l - 1] != '/' && r->link[l] == '/') l++;
-            memmove(r->link, r->link + l, strlen(r->link + l) + 1);
-        }
-    }
-    return TRUE;
-}
-
-/* One line of the new list. */
-static void kit_op(Build *b, const SRec *r)
-{
-    Op *o = b->op;
-    memset(o, 0, sizeof(*o));
-    o->hasold = now_at(b, r, &o->o);
-    if (o->hasold && r->type == REC_DIR && o->o.type == REC_DIR) return;
-    if (o->hasold && ss_same(&o->o, r)) return;
-    if (b->p->oldffs && strlen(ab_basename(r->path)) > 30) { rep_msg(b->s->rep, RL_WARN, GS(MSG_THE_NAME_IS_TOO_LONG_FOR_THIS), r->path); return; }
-    o->hasnew = TRUE;
-    o->n = *r;
-    o->n.flags = 0; o->n.rev = 0; o->n.vol = 0; o->n.off = 0;
-    if (o->hasold && same_data(&o->o, r)) o->meta = TRUE;
-    else if (r->type == REC_FILE) {
-        if (!stage(b, r)) { b->fail = TRUE; return; }
-        o->n.date = b->r2->date;
-    }
-    add_op(b);
-    b->count++;
-}
-
-/* The version before had it, this one does not. */
-static void kit_gone(Build *b, const SRec *r)
-{
-    Op *o = b->op;
-    memset(o, 0, sizeof(*o));
-    if (!now_at(b, r, &o->o) || o->o.type != r->type) return;
-    if (r->type != REC_DIR && !ss_same(&o->o, r)) { rep_msg(b->s->rep, RL_INFO, GS(MSG_IS_NOT_IN_THE_INSTALL_PACK_ANY), r->path); return; }
-    o->hasold = TRUE;
-    add_op(b);
-    b->count++;
-}
-
-/* The kit's lines into a startup file; texts = the state to adjust. */
-static void kit_lines(Build *b, const SRec *r, const char *texts)
-{
-    const char *f = r->path + sizeof(TX_DIR) - 1;
-    char list[AB_PATHLEN], file[AB_PATHLEN];
-    PFile *p;
-    PInfo pi;
-    Op *o = b->op;
-    ABDate now;
-    BOOL ok, changed = FALSE;
-    ab_join(list, sizeof(list), b->s->data, "lines.tmp");
-    p = pf_open(list, PF_WRITE);
-    ok = p && !mr_extract(&b->mr, r, p, b->s->rep);
-    if (p) pf_close(p);
-    ab_join(file, sizeof(file), b->s->sys, f);
-    pl_stage(&b->plan, b->plan.n, b->full, AB_PATHLEN);
-    pl_mkparent(b->full);
-    ok = ok && tx_kit_put(list, file, b->full, &changed);
-    if (ok && changed) {
-        memset(o, 0, sizeof(*o));
-        ab_strlcpy(o->n.path, f, sizeof(o->n.path));
-        o->hasnew = o->lines = TRUE;
-        o->n.type = REC_FILE;
-        plat_now(&now);
-        if (plat_examine(file, &pi)) {
-            o->hasold = TRUE;
-            o->o = o->n;
-            o->o.size = pi.size; o->o.date = pi.date; o->o.prot = pi.prot;
-            ab_strlcpy(o->o.comment, pi.comment, sizeof(o->o.comment));
-            o->n.prot = pi.prot & ~(ULONG)FIBF_ARCHIVE_BIT;
-            ab_strlcpy(o->n.comment, pi.comment, sizeof(o->n.comment));
-        }
-        ok = plat_setmeta(b->full, o->n.prot, o->n.comment, &now, 0, 0) && plat_examine(b->full, &pi);
-        o->n.size = pi.size; o->n.date = pi.date;
-        if (ok) { add_op(b); b->count++; }
-    }
-    ok = ok && tx_kit_state(texts, f, list);
-    tx_free();
-    plat_delete(list);
-    if (!ok) { rep_msg(b->s->rep, RL_ERROR, GS(MSG_CANNOT_PUT_THE_INSTALL_PACK_S), f); b->fail = TRUE; }
-}
-
-BOOL ss_kit_install(Sync *s, Pick *p, const char *name, LONG *failed)
-{
-    char *t = (char *)mem_alloc(6 * AB_PATHLEN), *dir = t, *cat = t + AB_PATHLEN, *old = cat + AB_PATHLEN, *un = old + AB_PATHLEN, *txt = un + AB_PATHLEN, *y = txt + AB_PATHLEN;
-    SCat *c = (SCat *)mem_alloc(2 * sizeof(SCat));
-    SRec *r = (SRec *)mem_alloc(2 * sizeof(SRec));
-    Build *b = NULL;
-    SHdr h;
-    LONG cur, a = 0, z = 0, pass, have;
-    ULONG n = 0;
-    BOOL ok = FALSE, good;
-    char f[KITFILE];
-
-    *failed = 0;
-    if (!t || !c || !r) { rep_msg(s->rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); goto out; }
-    if (!own_place(s) || !ready(s)) goto out;
-    if (!ss_kit_name(name) || (cur = ss_kit_there(s->master, name)) <= 0) { rep_msg(s->rep, RL_ERROR, GS(MSG_THERE_IS_NO_INSTALL_PACK_ON_THE_2), name); goto out; }
-    if (ss_kits() >= MAXKITS && !ss_kit_here(s->sys, name)) { rep_msg(s->rep, RL_ERROR, GS(MSG_TOO_MANY_INSTALL_PACKS_ON_THIS)); goto out; }
-    kit_dir(s->master, name, dir, AB_PATHLEN);
-    ms_catpath(dir, (ULONG)cur, cat, AB_PATHLEN);
-    kit_file(name, f);
-    ab_join(old, AB_PATHLEN, s->sys, f);
-    ab_join(txt, AB_PATHLEN, s->data, "text.tmp");
-    un[0] = 0;
-    b = build_new(s, p);
-    if (!b || b->fail) goto out;
-    have = st_find(s->data, un, y, AB_PATHLEN, s->rep);
-    if (have < 0) goto out;
-    if (plat_exists(txt)) plat_delete(txt);
-    if (have) { st_textof(un, y, AB_PATHLEN); if (plat_exists(y) && !ss_copyfile(y, txt)) { rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_WRITE_IN), s->data); un[0] = 0; goto out; } }
-    un[0] = 0;
-    ss_kits_free();                                   /* only what this machine never wants touched counts */
-    good = extra_begin(b, un) && mr_init(&b->mr, dir) && list_op(b, name, cat);     /* first: see un_run() */
-    for (pass = 0; good && pass < 2; pass++) {        /* the files, then the startup lines */
-        BOOL was = !pass && plat_exists(old);
-        good = sc_open(&c[0], cat, &h) && (!was || sc_open(&c[1], old, &h));
-        if (good) { a = sc_next(&c[0], &r[0]); z = was ? sc_next(&c[1], &r[1]) : 0; }
-        while (good && a >= 0 && z >= 0 && (a || z) && !b->fail) {
-            int d = !a ? 1 : !z ? -1 : ss_pathcmp(r[0].path, r[1].path);
-            const SRec *q = d <= 0 ? &r[0] : &r[1];
-            BOOL line = !ab_strnicmp(q->path, TX_DIR, sizeof(TX_DIR) - 1);
-            if (rep_aborted(s->rep)) { good = FALSE; break; }
-            if (pass) { if (line) kit_lines(b, q, txt); }
-            else if (line) ;
-            else if (d <= 0) {
-                if (ss_mode(q->path) == MODE_NEVER) rep_msg(s->rep, RL_INFO, GS(MSG_IS_NEVER_TOUCHED_ON_THIS), q->path);
-                else kit_op(b, q);
-            } else if (!(q->flags & SRF_OUT) && ss_mode(q->path) != MODE_NEVER) kit_gone(b, q);
-            if (d <= 0) a = sc_next(&c[0], &r[0]);
-            if (d >= 0 && was) z = sc_next(&c[1], &r[1]);
-        }
-        sc_close(&c[0]); sc_close(&c[1]);
-        if (good && (a < 0 || z < 0)) good = FALSE;
-        if (b->fail) good = FALSE;
-        else if (!good) rep_msg(s->rep, RL_ERROR, rep_aborted(s->rep) ? GS(MSG_STOPPED) : GS(MSG_THE_LIST_OF_THE_INSTALL_PACK_IS), name);
-    }
-    n = b->count;
-    mr_free(&b->mr);
-    if (good) phase(s, GS(MSG_INSTALLING_THE_PACK));
-    if (un[0]) ok = extra_run(b, un, txt, good, failed);
-    if (plat_exists(txt)) plat_delete(txt);
-    if (ok) rep_msg(s->rep, RL_INFO, GS(MSG_THE_INSTALL_PACK_VERSION_IS_ON_2), name, (long)cur, (unsigned long)n, (long)*failed);
-    else rep_msg(s->rep, RL_ERROR, GS(MSG_THE_INSTALL_PACK_WAS_NOT_2), name);
-out:
-    if (b) build_free(b);
-    if (c) mem_free(c);
-    if (r) mem_free(r);
-    if (t) mem_free(t);
     return ok;
 }

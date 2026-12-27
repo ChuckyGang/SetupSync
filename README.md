@@ -63,5 +63,6 @@ and then ignored by the sync:
 
     SetupSync DIFF                    shows it
     SetupSync IGNORE                  this machine keeps it for itself
-    SetupSync PACK=RTG                the same, and saved for other machines
-    SetupSync INSTALLPACK=RTG         on another machine
+
+Software for other machines always goes through PUBLISH and UPDATE, so that every
+change comes in order, on top of what it needs.

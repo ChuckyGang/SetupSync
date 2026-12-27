@@ -1,11 +1,13 @@
 ## SetupSync.cd - all texts that can be translated (CatComp/FlexCat format).
 ##
-## Append new messages at the END: the numbers must stay as they are.
+## Append new messages at the END: the numbers must stay as they are. When one is
+## taken out, raise #version here and OC_Version in src/locale_support.c: a
+## translation made for the old numbers is not used then.
 ## Keep every % placeholder, the "|" between buttons and the \n line breaks.
 ## The words a user types in the Shell (Y, N, DELETE, YES, command names) stay English.
 ##
 #language english
-#version 1
+#version 2
 #name SetupSync
 ;
 ;----------------------------------------------------------------------
@@ -210,89 +212,11 @@ The update is finished, %ld failed
 MSG_THE_UPDATE_WAS_TAKEN_BACK
 The update was taken back
 ;
-MSG_TICK_THE_INSTALL_PACKS_TO
-Tick the install packs to delete first.%s
-;
-MSG_INSTALL_PACKS
-%ld install packs
-;
-MSG_DELETE_FROM_THE_MASTER_NO
-Delete from the master:\n%s\n\nNo machine can install it any more. Machines that\nhave it keep its files, and go on ignoring them.\nThis cannot be undone.
-;
-MSG_DELETE_CANCEL
-Delete|Cancel
-;
-MSG_DELETING
-Deleting
-;
-MSG_THE_INSTALL_PACK_WAS_NOT
-The install pack %s was not deleted.\nThe main window says why.
-;
-MSG_CANNOT_READ_THE_INSTALL_PACKS
-Cannot read the install packs on\n%s
-;
-MSG_ON_THIS_MACHINE
-on this machine
-;
-MSG_ON_THIS_MACHINE_AN_OLDER
-on this machine, an older version
-;
-MSG_TICK_THE_INSTALL_PACKS_THIS
-Tick the install packs this machine shall have.
-;
-MSG_DELETE
-Delete...
-;
-MSG_INSTALL_PACKS_2
-Install packs
-;
-MSG_INSTALL_PACKS_FOR_THE_NEW
-Install packs for the new machine
-;
-MSG_INSTALL_PACK
-Install pack %s
-;
 MSG_INSTALL
 Install
 ;
-MSG_NO_INSTALL_PACK_WAS_CHOSEN_OR
-No install pack was chosen, or the master has none
-;
-MSG_THE_FILES_OF_THE_INSTALL_PACKS
-The files of the install packs replace those of %s.\nIn a Shell, SetupSync UNDO takes the last one away again.
-;
-MSG_INSTALL_CANCEL
-Install|Cancel
-;
-MSG_INSTALLING_INSTALL_PACKS
-Installing install packs
-;
-MSG_RESTART_THE_AMIGA_BEFORE_YOU_GO
-RESTART THE AMIGA before you go on: libraries and drivers may have been replaced
-;
 MSG_CHANGED_ON_THE_MASTER_TOO
 changed on the master too
-;
-MSG_CREATE
-Create
-;
-MSG_NAME_OF_THE_INSTALL_PACK_FOR
-Name of the install pack, for example RTG
-;
-MSG_GIVE_IT_A_NAME_FOR_EXAMPLE_RTG
-Give it a name, for example RTG:\n1 to 26 characters, without / : | and pattern characters.%s
-;
-MSG_THIS_MACHINE_HAS_THE_INSTALL
-This machine has the install pack %s.\n\nIt is made again: with its files as they are now,\nand with what is ticked.
-;
-MSG_MAKE_IT_AGAIN_CANCEL
-Make it again|Cancel
-;
-MSG_THE_MASTER_HAS_AN_INSTALL_PACK
-The master has an install pack %s already, of another machine.\nTake another name, or install that one here first.
-;
-MSG_OK_CANCEL
-OK|Cancel
 ;
 MSG_LOOKING_WHAT_IS_DIFFERENT
 Looking what is different
@@ -312,14 +236,8 @@ Not enough memory for the list. The Shell command needs less: SetupSync IGNORE
 MSG_NOT_ENOUGH_MEMORY_FOR_THE_LIST_2
 Not enough memory for the list
 ;
-MSG_ON_THIS_MACHINE_INSTALL_PACK
-On this machine: install pack %s
-;
 MSG_NOTHING_NEW_ALL_THIS_MACHINE
 Nothing new: all this machine has is on the master or ignored
-;
-MSG_NOTHING_NEW_WAS_FOUND_IF
-Nothing new was found.%s\n\nIf software in an install pack was updated: make the\npack again, with its files as they are now.
 ;
 MSG_LOOK_THROUGH_THE_LIST
 Look through the list
@@ -330,11 +248,11 @@ What this machine has and the master does not
 MSG_NOTHING_IS_TICKED
 Nothing is ticked.%s
 ;
-MSG_WHAT_SHALL_BE_DONE_WITH_THE
-What shall be done with the %s that are ticked?\n\nIgnore pack: this machine keeps them for itself.\nThey are not synced any more. Nothing is copied.\n\nInstall pack: the same, and a copy is saved on the\nmaster. You can install it on other machines.
+MSG_SHALL_THIS_MACHINE_IGNORE_THE
+Shall this machine ignore the %s that are ticked?\n\nIt keeps them for itself: they are not synced\nany more. Nothing is copied.\n\nWhat other machines shall have too: go back,\nuntick it here and send it with Publish.
 ;
-MSG_IGNORE_PACK_INSTALL_PACK_BACK
-Ignore pack|Install pack|Back to the list
+MSG_IGNORE_THEM_BACK_TO_THE_LIST
+Ignore them|Back to the list
 ;
 MSG_TOO_MANY_WHOLE_DRAWERS_AT_ONCE
 Too many whole drawers at once. Nothing was changed
@@ -453,9 +371,6 @@ The ground install is on %s, but not all changes since. Choose it with System...
 MSG_FILES_OF_THE_SYSTEM_WERE
 Files of the system were changed: RESTART THE AMIGA before you go on
 ;
-MSG_THE_INSTALLATION_IS_ON_BUT_NOT
-The installation is on %s, but not all install packs. Choose it with System... and press Install pack
-;
 MSG_IS_READY_ADD_IT_TO
 %s is ready. Add it to MultiBootSwitch.cfg (or make it bootable), then install there what it needs (graphics card, network, CPU libraries) and press Create diff: it finds what that was
 ;
@@ -554,9 +469,6 @@ Settings...
 ;
 MSG_CREATE_DIFF
 Create diff...
-;
-MSG_INSTALL_PACK_2
-Install pack...
 ;
 MSG_NEW_MACHINE
 New machine
@@ -702,9 +614,6 @@ in the ignore pack
 ;
 MSG_SYNCED_AGAIN
 synced again
-;
-MSG_INSTALL_PACK_3
-install pack %s
 ;
 MSG_SOMETHING_IN_IT_IS_IGNORED
 something in it is ignored
@@ -863,12 +772,6 @@ MSG_NEVER_TOUCHED
 MSG_NOTHING_MORE
   (nothing more)\n
 ;
-MSG_VERSION
-%-26s  version %ld
-;
-MSG_HERE_VERSION
-, here version %lu
-;
 MSG_DEPLOY_NEEDS_TO_PARTITION
 DEPLOY needs TO=<partition>
 ;
@@ -911,20 +814,8 @@ are taken out of the master
 MSG_ARE_PUT_BACK
 are put back
 ;
-MSG_CANNOT_READ_THE_INSTALL_PACKS_2
-Cannot read the install packs on the master
-;
-MSG_THERE_IS_NO_INSTALL_PACK_ON_THE
-There is no install pack on the master\n
-;
-MSG_INSTALL_PACKS_DO_NOT_GO_WITH
-Install packs do not go with DATA=
-;
-MSG_THERE_IS_NO_INSTALL_PACK_ON_THE_2
-There is no install pack %s on the master
-;
-MSG_DIFF_IGNORE_OR_PACK_ONE_AT_A
-DIFF, IGNORE or PACK, one at a time
+MSG_DIFF_OR_IGNORE_ONE_AT_A
+DIFF or IGNORE, one at a time
 ;
 MSG_THE_MASTER_KNOWS_ANOTHER_2
 The master knows another machine called %s. Give this one its own name (SETUP MACHINE=<name>)
@@ -946,9 +837,6 @@ Now the changes since the ground install\n
 ;
 MSG_THE_GROUND_INSTALL_IS_THERE_THE
 The ground install is there, the changes since are not. SetupSync UPDATE SYS=%s fetches them
-;
-MSG_THE_INSTALLATION_IS_THERE_BUT
-The installation is there, but not all install packs: SetupSync INSTALLPACK=<names> SYS=%s
 ;
 MSG_IS_READY_ADD_IT_TO_2
 %s is ready. Add it to MultiBootSwitch.cfg (or make it bootable), then install\nwhat only this machine needs: graphics card, network, CPU libraries.\n
@@ -994,7 +882,7 @@ MSG_AN_UNDO_WAS_INTERRUPTED_2
 An undo was interrupted. SetupSync UNDO finishes it
 ;
 MSG_A_LIST_IN_KITS_CANNOT_BE_READ
-A list in %s/Kits cannot be read: nothing is synced, because what is in that install pack would be sent
+A list in %s/Kits cannot be read: nothing is synced, because what this machine ignores would be sent
 ;
 MSG_CANNOT_FIND_THE_MASTER
 Cannot find the master %s
@@ -1110,23 +998,11 @@ Cannot roll the master back; nothing was changed
 MSG_THE_MASTER_IS_AT_REVISION_NOW
 The master is at revision %ld now, the same as revision %ld. The other machines follow with their next Update
 ;
-MSG_CANNOT_DELETE_THE_INSTALL_PACK
-Cannot delete the install pack %s: is another machine using it?
-;
-MSG_THE_INSTALL_PACK_IS_DELETED
-The install pack %s is deleted from the master. Machines that have it keep its files and go on ignoring them
-;
-MSG_SOME_OF_ITS_FILES_ARE_LEFT_IN
-Some of its files are left in %s
-;
-MSG_THE_INSTALL_PACK_IN_CANNOT_BE
-The install pack in %s cannot be read
-;
 MSG_CANNOT_WRITE_IN
 Cannot write in %s
 ;
-MSG_INSTALL_PACKS_NEED_THE_USUAL
-Install packs need the usual place of S/SetupSync, not DATA=
+MSG_CREATE_DIFF_NEEDS_THE_USUAL
+Create diff needs the usual place of S/SetupSync, not DATA=
 ;
 MSG_TOO_MANY_PACKS_ON_THIS_MACHINE
 Too many packs on this machine
@@ -1142,57 +1018,6 @@ This machine ignores %lu more files and drawers now, and the startup lines that 
 ;
 MSG_NOT_ALL_COULD_BE_SET_UP_CREATE
 Not all could be set up. Create the diff again: it shows what is left
-;
-MSG_AN_INSTALL_PACK_S_NAME_HAS_1_TO
-An install pack's name has 1 to %ld characters, without / : and pattern characters
-;
-MSG_TOO_MANY_INSTALL_PACKS_ON_THIS
-Too many install packs on this machine
-;
-MSG_THE_MASTER_HAS_AN_INSTALL_PACK_2
-The master has an install pack %s already, which is not on this machine. Take another name, or install that one first
-;
-MSG_THE_MASTER_HAS_VERSION_OF_THE
-The master has version %ld of the install pack %s, this machine %lu. Install it first, then make it again
-;
-MSG_NOTHING_WOULD_BE_IN_THE_INSTALL
-Nothing would be in the install pack %s
-;
-MSG_THE_LOCK_ON_THE_MASTER_WAS_3
-The lock on the master was taken over by another machine; no install pack was made
-;
-MSG_CANNOT_FINISH_THE_INSTALL_PACK
-Cannot finish the install pack
-;
-MSG_THE_INSTALL_PACK_VERSION_IS_ON
-The install pack %s, version %lu, is on the master: %lu files and drawers. They are not synced any more
-;
-MSG_THE_INSTALL_PACK_IS_ON_THE
-The install pack %s is on the master, but not all is set up here. Press Install pack and choose it: that finishes it
-;
-MSG_THE_NAME_IS_TOO_LONG_FOR_THIS
-%s: the name is too long for this disk, left out
-;
-MSG_IS_NOT_IN_THE_INSTALL_PACK_ANY
-%s is not in the install pack any more, but was changed here: it stays
-;
-MSG_CANNOT_PUT_THE_INSTALL_PACK_S
-%s: cannot put the install pack's lines in
-;
-MSG_IS_NEVER_TOUCHED_ON_THIS
-%s is never touched on this machine (Settings): left out
-;
-MSG_THE_LIST_OF_THE_INSTALL_PACK_IS
-The list of the install pack %s is damaged
-;
-MSG_INSTALLING_THE_PACK
-Installing the pack
-;
-MSG_THE_INSTALL_PACK_VERSION_IS_ON_2
-The install pack %s, version %ld, is on this machine: %lu changes, %ld failed
-;
-MSG_THE_INSTALL_PACK_WAS_NOT_2
-The install pack %s was not installed
 ;
 ;----------------------------------------------------------------------
 ; messages, apply.c
@@ -1213,8 +1038,8 @@ something else is there now, left alone
 MSG_THE_PLAN_IN_IS_DAMAGED
 The plan in %s is damaged
 ;
-MSG_THE_INSTALL_PACK_S_LIST_CANNOT
-The install pack's list cannot be written: stopped there. RESUME tries again, UNDO takes it back
+MSG_THE_LIST_OF_WHAT_IS_IGNORED
+The list of what is ignored cannot be written: stopped there. RESUME tries again, UNDO takes it back
 ;
 MSG_CANNOT_SAVE_THE_STATE_OF_THIS
 Cannot save the state of this sync

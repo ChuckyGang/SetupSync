@@ -654,7 +654,7 @@ def sweep0(name, knob, args, check, more=None):
     print('      %s %s: %d points' % (knob, ' '.join(args[:-1]), total))
 def t_z_fail_publish(): sweep('zfp', 'SS_FAIL', ('PUBLISH', 'YES', 'MANYDELETES'), pub_check)
 
-# ---- kits ----
+# ---- Create diff ----
 RTG = {'Libs/Picasso96/card.library': 'card', 'Libs/Picasso96API.library': 'p96', 'Devs/Monitors/uaegfx': 'mon', 'Prefs/Env-Archive/Picasso96/x': 'env', 'P96/Prefs': 'pp', 'P96/Deep/er': 'd',
        'S/Network-Startup': 'net', 'C/ping': 'ping', 'S/IPF/rules': 'fw'}
 def kit_env(name):
@@ -676,106 +676,32 @@ def t_drawer_dates():
     put(e.a + '/New/In/y', 'y'); [os.utime(e.a + '/New' + x, (MT - 500,) * 2) for x in ('/In', '')]; e.run('PUBLISH', 'YES'); e.run('UPDATE', 'YES', m=n)
     assert dates(n)['New'] == dates(n)['New/In'] == MT - 500, dates(n)
 
-def t_kit():
-    """What was installed is found, goes into the kit, is never sent, and comes to another machine."""
-    e = kit_env('kit'); kit_soft(e.r); before = snap(e.r)
-    out = e.run('PACK=RTG', 'PREVIEW', m=e.r); found = {l.split()[2] for l in out.split('\n') if l[:2] == '+ ' and l[2:8] != 'lines '}
-    assert found == set(RTG) | {'Libs/Picasso96', 'Prefs/Env-Archive/Picasso96', 'P96', 'P96/Deep', 'Prefs/Env-Archive/Sys/font.prefs', 'S/IPF', 'Devs/Monitors'} - ({'Devs/Monitors'} if os.path.exists(e.a + '/Devs/Monitors') else set()), found
-    assert not os.path.exists(e.master + '/Kits') and snap(e.r) == before
-    e.run('PACK=RTG', 'YES', m=e.r); l = kit_list(e.r, 'RTG'); assert not [p for p in RTG if l.get(p)] and l['P96'] == 0 and l['Libs'] == 4 and l['SetupSync-Data/Startup/S/User-Startup'] == 0, l
-    u = rd(e.r); assert nos(u) == US + ';BEGIN Picasso96\nmon1\nmon2\n;END Picasso96\nAssign All: SYS:All\n' and ';NOSYNC\n;BEGIN Pic' in u, u
-    assert e.status(e.r)[0] == [] and ln(e, e.r) == [], (e.status(e.r), ln(e, e.r)); assert '0 changes' in e.run('PUBLISH', 'YES', m=e.r)
-    put(e.r + '/P96/later', 'l'); assert e.status(e.r)[0] == []                                        # what comes into its drawer belongs to it
-    e.run('UPDATE', 'YES'); assert not os.path.exists(e.a + '/P96')
-    # a new machine, all in one; and one that runs already
-    n = e.root + '/n'; os.makedirs(n); p = subprocess.run([BIN, 'DEPLOY', 'YES', 'TO=' + n, 'MASTER=' + e.master, 'MACHINE=n', 'INSTALLPACK=RTG'], capture_output=True); assert p.returncode == 0, p.stdout
-    m = ground_dep(e, 'm'); clean = snap(m); e.run('INSTALLPACK=RTG', m=m)
-    for x in (n, m):
-        want = snap(e.r); got = snap(x); want.pop('P96/later'); assert {k: v for k, v in got.items()} == want, [k for k in set(got) | set(want) if got.get(k) != want.get(k)]
-        assert e.status(x)[0] == [] and ln(e, x) == [] and 'here version 1' in e.run('PACKS', m=x)
-        assert '0 changes' in e.run('INSTALLPACK=RTG', m=x) or 'version 1' in e.run('PACKS', m=x)
-    e.run('UNDO', m=m); e.run('UNDO', m=m, ok=(0, 5)); assert snap(m) == clean and ', here' not in e.run('PACKS', m=m) and e.status(m)[0] == [] and ln(e, m) == [], ln(e, m)
+def t_old_packs():
+    """V0.2 had install packs: their lists still count, can be given up, and nothing makes new ones."""
+    e = kit_env('oldpacks'); kit_soft(e.r); e.run('IGNORE', 'YES', 'SKIP=C', m=e.r); k = e.r + '/S/SetupSync/Kits/'; os.rename(k + 'Ignore pack.cat', k + 'RTG.cat')      # as such a list was
+    assert [x.split()[2] for x in e.status(e.r)[0]] == ['C/ping']; put(e.r + '/P96/later', 'l'); assert len(e.status(e.r)[0]) == 1
+    out = e.run('DIFF', m=e.r); assert 'P96' not in out and 'C/ping' in out, out
+    put(e.r + '/AHI/play', 'ahi'); e.run('IGNORE', 'YES', m=e.r); assert sorted(os.listdir(k)) == ['Ignore pack.cat', 'RTG.cat'] and e.status(e.r)[0] == [] and 'P96' not in kit_list(e.r, 'Ignore pack')
+    os.rename(k + 'RTG.cat', k + 'RTG.old'); put(k + 'RTG.new', 'half'); assert e.status(e.r)[0] == [] and sorted(os.listdir(k)) == ['Ignore pack.cat', 'RTG.cat']
+    e.run('UNIGNORE=P96|AHI', m=e.r); assert {x.split()[2].split('/')[0] for x in e.status(e.r)[0]} == {'P96', 'AHI'}, e.status(e.r)
+    e.run('PUBLISH', 'YES', m=e.r); e.run('UPDATE', 'YES'); assert os.path.exists(e.a + '/P96/Prefs') and os.path.exists(e.a + '/AHI/play') and not os.path.exists(e.a + '/Libs/Picasso96API.library')
+    for a in ('PACK=X', 'INSTALLPACK=X', 'DELETEPACK=X', 'PACKS'): assert 'ad arguments' in e.run(a, m=e.r, ok=(10,)), a
+    assert not os.path.exists(e.master + '/Kits')
 
-def t_kit_again():
-    """Run again: only what is new since is found; it goes into another kit, or the same one, or to everybody."""
-    e = kit_env('kitagain'); kit_soft(e.r); e.run('PACK=RTG', 'YES', m=e.r); m = ground_dep(e, 'm'); e.run('INSTALLPACK=RTG', m=m)
-    put(e.r + '/AHI/play', 'ahi'); put(e.r + '/Devs/AHI/paula', 'drv'); put(e.r + '/Tools/ForAll', 'all'); put(e.r + '/S/User-Startup', rd(e.r) + 'AddAudioModes\n', t=MT + 60)
-    out = e.run('PACK=AHI', 'SKIP=Tools', 'YES', m=e.r); assert 'Picasso' not in out and 'AddAudioModes' in out, out
-    assert 'P96' not in kit_list(e.r, 'AHI') and [x.split()[2] for x in e.status(e.r)[0]] == ['Tools/ForAll'], e.status(e.r)
-    e.run('PUBLISH', 'YES', m=e.r); e.run('UPDATE', 'YES'); assert os.path.exists(e.a + '/Tools/ForAll') and not os.path.exists(e.a + '/AHI')
-    # software in it updated: one file changed, one gone, one new beside it
-    put(e.r + '/P96/Prefs', 'pp2', t=MT + 70); os.remove(e.r + '/P96/Deep/er'); os.rmdir(e.r + '/P96/Deep'); put(e.r + '/C/p96tool', 'tool'); put(e.r + '/S/User-Startup', rd(e.r) + 'p96tool\n', t=MT + 71)
-    e.run('PACK=rtg', 'YES', m=e.r); l = kit_list(e.r, 'RTG'); assert 'P96/Deep' not in l and 'C/p96tool' in l and 'AHI' not in l, l
-    assert e.status(e.r)[0] == [] and ln(e, e.r) == [] and 'version 2, here version 1' in e.run('PACKS', m=m).replace('\n', ' ')
-    e.run('UPDATE', 'YES', m=m); e.run('INSTALLPACK=AHI|RTG', m=m); a, b = snap(m), snap(e.r); assert a == b, [(k, a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)]
-    assert e.status(m)[0] == [] and ln(e, m) == []
-    # every version stands alone; the last two are kept
-    e.run('PACK=RTG', 'YES', m=e.r); assert {x[:7] for x in os.listdir(e.master + '/Kits/RTG/Revs')} == {'r000002', 'r000003'}
-    n = ground_dep(e, 'n4'); e.run('UPDATE', 'YES', m=n, ok=(0, 5)); e.run('INSTALLPACK=AHI|RTG', m=n); assert nos(rd(n)).count('Picasso') == 2; [os.remove(x + '/S/User-Startup') for x in (n, e.r)]; same(snap(n), snap(e.r))
-    # others may not overwrite it, by name or with an older version
-    put(e.a + '/C/z', 'z'); assert 'Take another name' in e.run('PACK=RTG', 'YES', ok=(10,)); assert 'Install it first' in e.run('PACK=RTG', 'YES', m=m, ok=(10,))
-    assert 'no install pack' in e.run('INSTALLPACK=None', ok=(10,)) and "name has" in e.run('PACK=a/b', 'YES', ok=(10,))
-
-def t_kit_part():
-    """Part of a new drawer: what is not in the kit is for everybody."""
-    e = kit_env('kitpart'); kit_soft(e.r); e.run('PACK=K', 'SKIP=P96/Prefs|S/User-Startup|C', 'YES', m=e.r); l = kit_list(e.r, 'K'); assert l['P96'] == 4 and l['P96/Deep'] == 0 and 'C/ping' not in l, l
+def t_ignore_part():
+    """Part of a new drawer: what is not ignored is for everybody."""
+    e = kit_env('igpart'); kit_soft(e.r); e.run('IGNORE', 'SKIP=P96/Prefs|S/User-Startup|C', 'YES', m=e.r); l = kit_list(e.r, 'Ignore pack'); assert l['P96'] == 4 and l['P96/Deep'] == 0 and 'C/ping' not in l, l
     assert {x.split()[2] for x in e.status(e.r)[0]} == {'P96', 'P96/Prefs', 'C/ping'} and len(ln(e, e.r)) == 2, (e.status(e.r), ln(e, e.r))
     e.run('PUBLISH', 'YES', m=e.r); m = ground_dep(e, 'm'); assert os.path.exists(m + '/P96/Prefs') and not os.path.exists(m + '/P96/Deep')
-    e.run('INSTALLPACK=K', m=m); same(snap(m), snap(e.r)); assert e.status(m)[0] == []
 
-def t_kit_lines():
-    """The lines find their place; those changed or removed, too; what is there already is only blocked."""
-    e = kit_env('kitlines'); us = US.replace(';BEGIN StormC', 'Early >NIL:\n;BEGIN StormC').replace('Assign AsmPro: SYS:Programming/AsmPro', 'Assign AsmPro: Work:AsmPro'); ss = SS.replace('  Execute S:User', '  P96Mode\n  Execute S:User').replace('AddBuffers DF0: 15\n', '')
-    put(e.r + '/S/User-Startup', us, t=MT + 9); put(e.r + '/S/Startup-Sequence', ss, t=MT + 9); e.run('PACK=L', 'YES', m=e.r); assert nos(rd(e.r)) == us and nos(rd(e.r, 'Startup-Sequence')) == ss
-    assert ln(e, e.r) == [], ln(e, e.r)
-    m = ground_dep(e, 'm'); own = rd(m).replace(';END MUI\n', ';END MUI\nMine Work:\n'); put(m + '/S/User-Startup', own, t=MT + 20); o = ground_dep(e, 'o'); put(o + '/S/User-Startup', us, t=MT + 20)
-    for x in (m, o): e.run('INSTALLPACK=L', m=x)
-    assert nos(rd(m)) == us.replace(';END MUI\n', ';END MUI\nMine Work:\n'), rd(m); assert rd(m, 'Startup-Sequence') == rd(e.r, 'Startup-Sequence'), rd(m, 'Startup-Sequence')
-    assert rd(o) == rd(e.r), rd(o); assert len(ln(e, m)) == 1 and ln(e, o) == [], (ln(e, m), ln(e, o))
-    e.run('INSTALLPACK=L', m=m); assert nos(rd(m)).count('Early') == 1
-    # and changes of the others still come in between
-    put(e.a + '/S/User-Startup', US.replace(';BEGIN MUI', 'Assign Common: SYS:\n;BEGIN MUI'), t=MT + 30); e.run('PUBLISH', 'YES'); e.run('UPDATE', 'YES', m=o); assert nos(rd(o)) == us.replace(';BEGIN MUI', 'Assign Common: SYS:\n;BEGIN MUI')
-
-def t_kit_never():
-    """A list that cannot be read stops everything; Never touch is respected; an old master without ground says so."""
-    e = kit_env('kitnever'); kit_soft(e.r); e.run('PACK=K', 'YES', m=e.r); m = ground_dep(e, 'm'); e.run('SETUP', 'NEVER=P96|C/ping', m=m); e.run('INSTALLPACK=K', m=m)
-    assert not os.path.exists(m + '/P96') and not os.path.exists(m + '/C/ping') and os.path.exists(m + '/Libs/Picasso96API.library')
-    f = e.r + '/S/SetupSync/Kits/K.cat'; b = open(f, 'rb').read(); open(f, 'wb').write(b[:-3]); assert 'cannot be read' in e.run('PUBLISH', 'YES', m=e.r, ok=(10,)); open(f, 'wb').write(b); assert e.status(e.r)[0] == []
-    f = e.master + '/Kits/K/Revs/r000001-F.001'; b = bytearray(open(f, 'rb').read()); b[len(b) // 2] ^= 1; open(f, 'wb').write(b); n = ground_dep(e, 'n'); old = snap(n); e.run('INSTALLPACK=K', m=n, ok=(10,)); assert snap(n) == old and e.status(n)[0] == []
-    e = Env('kitold'); e.first(); put(e.a + '/C/z', 'z'); assert 'ground install' in e.run('PACK=K', 'YES', ok=(10,))
-
-def kit_sweep(name, knob, install):
-    """Wherever it stops: finishing or undoing it gives all or nothing, and nothing of the kit is ever published."""
-    e = kit_env(name); kit_soft(e.r); full = snap(e.r)
-    if install: e.run('PACK=K', 'YES', m=e.r); full = snap(e.r); m = ground_dep(e, 'm')
-    else: m = e.r
-    args = ('INSTALLPACK=K',) if install else ('PACK=K', 'YES'); old = snap(m); clean = e.root + '-clean'; subprocess.check_call(['cp', '-a', e.root, clean]); cnt = e.root + '-n'
-    e.run(*args, m=m, env={'SS_COUNT': cnt}); total = int(open(cnt).read()); done = snap(m)
-    if install: same(done, full)
-    for n in range(1, total + 1):
-        shutil.rmtree(e.root); subprocess.check_call(['cp', '-a', clean, e.root]); faults(e, args, m, n, knob)
-        try:
-            e.run('UNLOCK', m=m, ok=(0, 5))
-            if n % 2: e.run('RESUME', m=m, ok=(0, 5))
-            elif [d for d, ds, fs in os.walk(m + '/S/SetupSync/Undo') if 'Plan' in fs or 'Undoing' in fs]:
-                e.run('UNDO', m=m, ok=(0, 5)); same(snap(m), old)
-            out = e.run('PACKS', m=m, ok=(0, 5)); there = 'version' in out; here = ', here' in out; now = snap(m)
-            if not here: same(now, old)
-            if there and not here: e.run('INSTALLPACK=K', m=m, ok=(0, 5))
-            elif not here: e.run('PACK=K', 'YES', m=m)
-            elif now != done: e.run('INSTALLPACK=K', m=m, ok=(0, 5))
-            same(snap(m), done)
-            assert e.status(m)[0] == [] and ln(e, m) == [], (e.status(m)[0], ln(e, m)); e.run('VERIFY', m=m)
-            assert not [x for x in os.listdir(e.master + '/Kits/K/Revs') if 'tmp' in x]
-        except AssertionError as x: raise AssertionError('%s %d of %d: %s' % (knob, n, total, x))
-    print('      %s %s: %d points' % (knob, args[0], total))
-def t_z_crash_kit_make(): kit_sweep('zckm', 'SS_CRASH', False)
-def t_z_fail_kit_make(): kit_sweep('zfkm', 'SS_FAIL', False)
-def t_z_crash_kit_install(): kit_sweep('zcki', 'SS_CRASH', True)
-def t_z_fail_kit_install(): kit_sweep('zfki', 'SS_FAIL', True)
+def t_ignore_list():
+    """A list that cannot be read stops everything; a master without ground says so."""
+    e = kit_env('iglist'); kit_soft(e.r); e.run('IGNORE', 'YES', m=e.r)
+    f = e.r + '/S/SetupSync/Kits/Ignore pack.cat'; b = open(f, 'rb').read(); open(f, 'wb').write(b[:-3]); assert 'cannot be read' in e.run('PUBLISH', 'YES', m=e.r, ok=(10,)); open(f, 'wb').write(b); assert e.status(e.r)[0] == []
+    e = Env('igold'); e.first(); put(e.a + '/C/z', 'z'); assert 'ground install' in e.run('IGNORE', 'YES', ok=(10,))
 
 def t_ignore():
-    """Create diff, ignore pack: only this machine knows; run again it adds; what is unticked is for everybody."""
+    """Create diff: only this machine knows; run again it adds; what is unticked is for everybody."""
     e = kit_env('ignore'); kit_soft(e.r); had = {d: sorted(f) for d, ds, f in os.walk(e.master)}
     assert 'P96/Prefs' in e.run('DIFF', m=e.r) and not os.path.exists(e.r + '/S/SetupSync/Kits')
     out = e.run('IGNORE', 'YES', 'SKIP=C', m=e.r); assert 'Nothing was copied' in out, out
@@ -786,12 +712,11 @@ def t_ignore():
     put(e.r + '/AHI/play', 'ahi'); put(e.r + '/C/Dir', 'patched', t=MT + 80); put(e.r + '/S/User-Startup', rd(e.r) + 'ahi\n', t=MT + 81)
     out = e.run('DIFF', m=e.r); assert {l.split()[2] for l in out.split('\n') if l[:2] == '+ ' and l[2:8] != 'lines '} == {'AHI', 'AHI/play', 'C/Dir'}, out
     e.run('IGNORE', 'YES', m=e.r); l = kit_list(e.r, 'Ignore pack'); assert l['P96'] == l['AHI'] == l['C/Dir'] == 0 and rd(e.r).endswith(';NOSYNC\nahi\n;ENDNOSYNC\n'), l
-    assert e.status(e.r)[0] == [] and ln(e, e.r) == [] and 'no install pack' in e.run('PACKS', m=e.r)
+    assert e.status(e.r)[0] == [] and ln(e, e.r) == []
     put(e.a + '/C/Dir', 'new for all', t=MT + 90); e.run('PUBLISH', 'YES'); e.run('UPDATE', 'YES', m=e.r); assert open(e.r + '/C/Dir').read() == 'patched'
     os.remove(e.r + '/C/Dir'); assert e.status(e.r)[0] == []; put(e.r + '/X/y', 'y'); e.run('IGNORE', 'YES', m=e.r); assert e.status(e.r)[0] == [], e.status(e.r)       # gone, and ignored all the same
     out = e.run('UNDO', m=e.r); assert 'added to the ignore pack' in out and 'NOT ignored' in out, out; assert [x.split()[2] for x in e.status(e.r)[0]] == ['X', 'X/y']
-    e.run('PACK=X', 'YES', m=e.r); m = ground_dep(e, 'm'); e.run('INSTALLPACK=X', m=m); assert os.path.exists(m + '/X/y') and not os.path.exists(m + '/P96')          # both kinds on one machine
-    assert 'name has' in e.run('PACK=Ignore pack', 'YES', m=e.r, ok=(10,)) and 'one at a time' in e.run('PACK=Y', 'IGNORE', m=e.r, ok=(10,))
+    assert 'one at a time' in e.run('DIFF', 'IGNORE', m=e.r, ok=(10,))
 
 def t_moved():
     """The data drawer was SetupSync-Data in the root: it is moved, and all in it goes on working."""
@@ -806,15 +731,6 @@ def t_moved():
     e.run('UNDO', m=e.r); assert not os.path.exists(new + '/Kits/Ignore pack.cat'); same(snap(e.r), before)
     os.mkdir(old); put(old + '/Machine', 'x'); assert 'SetupSync' not in e.run('DIFF', m=e.r).replace('SetupSync DIFF', ''); assert os.path.exists(old + '/Machine')     # both there: the old one is nothing
     n = e.root + '/full'; put(n + '/S/mine', 'x'); assert 'not empty (S/mine' in e.run('DEPLOY', 'YES', 'TO=' + n, 'MACHINE=F', m=e.r, ok=(10,))
-
-def t_kit_delete():
-    """Off the master; the machine that has it goes on as before, and may make it again."""
-    e = kit_env('kdel'); kit_soft(e.r); e.run('PACK=RTG', 'YES', m=e.r); put(e.r + '/X/y', 'y'); e.run('PACK=X', 'YES', m=e.r); had = snap(e.r); rev = sorted(os.listdir(e.master + '/Revs'))
-    assert 'no install pack' in e.run('DELETEPACK=No', m=e.r, ok=(10,)) and 'no install pack' in e.run('DELETEPACK=../Revs', m=e.r, ok=(10,)) and 'no install pack' in e.run('DELETEPACK=', m=e.r, ok=(10,))
-    put(e.master + '/Kits/.deleted/rest', 'x'); assert 'is deleted' in e.run('DELETEPACK=RTG', m=e.r) and os.listdir(e.master + '/Kits') == ['X']
-    assert 'RTG' not in e.run('PACKS', m=e.r) and snap(e.r) == had and e.status(e.r)[0] == [] and sorted(os.listdir(e.master + '/Revs')) == rev; assert 'no install pack' in e.run('INSTALLPACK=RTG', ok=(10,))
-    put(e.r + '/Z/z', 'z'); e.run('PACK=RTG', 'YES', m=e.r); l = kit_list(e.r, 'RTG'); assert 'P96' in l and 'Z' in l and e.status(e.r)[0] == []
-    e.run('UPDATE', 'YES'); e.run('INSTALLPACK=RTG'); assert os.path.exists(e.a + '/Z/z') and os.path.exists(e.a + '/P96/Prefs'); assert not [x for x in os.listdir(e.master) if 'ock' in x]
 
 def t_undo_says():
     """Undo says where it goes back to, and never takes a whole new machine away."""
@@ -859,7 +775,7 @@ def t_whole():
     put(e.r + '/C/more', '1'); put(e.r + '/C/Dir', 'mine'); put(e.r + '/Libs/more', '1'); assert [x.split()[2] for x in e.status(e.r)[0]] == ['Libs/more']
     put(e.a + '/C/Dir', 'newer', t=MT + 70); put(e.a + '/C/fromA', '1'); e.run('PUBLISH', 'YES'); e.run('UPDATE', 'YES', m=e.r); assert open(e.r + '/C/Dir').read() == 'mine' and not os.path.exists(e.r + '/C/fromA')
     e.run('IGNORE', 'YES', m=e.r); assert kit_list(e.r, 'Ignore pack')['C'] == 0                                          # made again: still all of it
-    n = ground_dep(e, 'n'); e.run('UPDATE', 'YES', m=n); put(n + '/C/mine', '1'); e.run('PACK=T', 'YES', 'WHOLE=C', m=n); l = kit_list(n, 'T'); have = {os.path.relpath(os.path.join(d, f), n) for d, ds, fs in os.walk(n + '/C') for f in fs}
+    n = ground_dep(e, 'n'); e.run('UPDATE', 'YES', m=n); put(n + '/C/mine', '1'); e.run('IGNORE', 'YES', 'WHOLE=C', m=n); l = kit_list(n, 'Ignore pack'); have = {os.path.relpath(os.path.join(d, f), n) for d, ds, fs in os.walk(n + '/C') for f in fs}
     assert l['C'] == 0 and have <= set(l) and len(have) > 1, (l, have); assert e.status(n)[0] == []
 
 def t_drawer_again():

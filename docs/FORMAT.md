@@ -97,19 +97,9 @@ writes a startup file.
 machine's `State/*.base` and `*.local` the machine name in the header is then
 the byte 1 followed by that id.
 
-## Install packs and the ignore pack
+## The ignore pack
 
-`Kits/<name>/Revs` on the master has the files of `Revs`: catalog, data, text.
-Every revision holds the data of all its files. `SYS:S/SetupSync/Kits/<name>.cat`
-on a machine is a copy of the catalog of the revision it has;
-`Ignore pack.cat` there is a catalog of what only this machine ignores, without data. Record flag 4 marks
-a drawer that is there only because something in it is.
-
-`SetupSync-Data/Startup/S/<file>` in an install pack is a text with the changes of one
-startup file:
-
-    ;CHANGE
-    ;BEFORE <line>        its place; or ;AFTER <n> <line>, with n empty or
-                          unimportant lines between; or ;END
-    -<line>               a line that goes
-    +<line>               a line that comes
+`SYS:S/SetupSync/Kits/Ignore pack.cat` on a machine is a catalog of what only this machine
+ignores, without data. Record flag 4 marks a drawer that is there only because something in
+it is. Every other `.cat` in that drawer counts in the same way: V0.2 kept the lists of its
+install packs there. What V0.2 saved of them on the master, `Kits/<name>`, is not read.

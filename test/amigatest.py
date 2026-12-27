@@ -53,10 +53,10 @@ print(ami('a', 'PUBLISH', 'YES')); print(ami('b', 'UPDATE', 'YES', ok=(0, 5)))
 got = open(W + '/b/s/User-Startup', 'rb').read(); print(got.decode())
 assert got == us.replace(b'Assign One', b';BEGIN New\nAssign New: SYS:New\n;END New\nAssign One') + b'Assign Mine: Work:\nTool >NIL:\n'
 ami('b', 'UNDO'); assert open(W + '/b/s/User-Startup', 'rb').read() == us + b'Assign Mine: Work:\n'
-# a kit: made on b, installed on a new machine
+# what only b has is ignored
 shutil.rmtree(W + '/new'); os.makedirs(W + '/new'); ami('b', 'UPDATE', 'YES', 'CONFLICT=MASTER', 'MANYDELETES', ok=(0, 5)); print(ami('b', 'PUBLISH', 'GROUND', 'YES'))
 put(W + '/b/P96/Prefs', b'prefs' * 99); put(W + '/b/libs/p96.library', b'p96'); put(W + '/b/s/User-Startup', open(W + '/b/s/User-Startup', 'rb').read() + b'P96Mode\n')
-print(ami('b', 'PACK=RTG', 'YES')); print(ami('b', 'PACKS')); assert '0 to publish, 0 to fetch' in ami('b', 'STATUS')
-print(ami('a', 'DEPLOY', 'TO=new:', 'YES', 'MASTER=nas:', 'MACHINE=New3', 'INSTALLPACK=RTG')); assert low(tree('new')) == low(tree('b')), (tree('new').keys(), tree('b').keys())
-assert b';NOSYNC\nP96Mode\n;ENDNOSYNC\n' in low(tree('new'))['s/user-startup'] and '0 to publish, 0 to fetch' in ami('b', 'STATUS', 'SYS=new:')
+print(ami('b', 'IGNORE', 'YES')); assert '0 to publish, 0 to fetch' in ami('b', 'STATUS')
+assert b';NOSYNC\nP96Mode\n;ENDNOSYNC\n' in low(tree('b'))['s/user-startup']
+ami('b', 'UNIGNORE=P96'); assert '1 to publish' in ami('b', 'STATUS') or '2 to publish' in ami('b', 'STATUS')
 shutil.rmtree(W); print('ok   the Amiga program under vamos')

@@ -40,7 +40,7 @@
 #define TN_SELF    0x04           /* review: a change itself, not only the way to one */
 #define TN_ON      0x08
 #define TN_DELETE  0x10
-#define TN_WHOLE   0x40           /* a kit: all in this drawer, now and later */
+#define TN_WHOLE   0x40           /* Create diff: all in this drawer, now and later */
 #define TN_NEVER   0x20           /* review: just added to "Never touch"   */
 
 typedef struct TNode {
@@ -56,7 +56,7 @@ typedef struct Block { struct Block *next; ULONG used; ULONG pad[2]; } Block;
 #define ALIGN(n) (((n) + sizeof(void *) - 1) & ~(ULONG)(sizeof(void *) - 1))
 
 enum { TM_PICK, TM_NEVER, TM_REVIEW };
-enum { TID_SCROLL = 400, TID_INFO, TID_OPEN, TID_ALL, TID_NONE, TID_CANCEL, TID_DONE, TID_PATH, TID_BOTH, TID_NEVER, TID_COMMENT, TID_EXTRA };
+enum { TID_SCROLL = 400, TID_INFO, TID_OPEN, TID_ALL, TID_NONE, TID_CANCEL, TID_DONE, TID_PATH, TID_BOTH, TID_NEVER, TID_COMMENT };
 
 typedef struct {
     const TreeEnv *env;
@@ -72,10 +72,8 @@ typedef struct {
     LONG           nrows, maxrows, top, cur, synced, lrow;
     ULONG          lsec, lmic;
     Machine       *m;
-    BOOL           clashes, nomem, plain, kit;
+    BOOL           clashes, nomem, plain, diff;
     const char    *legend;
-    const char    *extra;           /* a button of the caller's */
-    BOOL           washit;
     char          *back[64];                   /* unticked: out of the ignore pack */
     LONG           nback;
     char          *text;                       /* the string gadget's text */
@@ -265,10 +263,10 @@ static void tree_free(Tree *t)
 #define ST_PART 2
 #define ST_BOTH 3                 /* the question mark                     */
 #define ST_NONE 4                 /* no box                                */
-#define ST_PLUS 5                 /* a kit: only what is ticked in it      */
+#define ST_PLUS 5                 /* Create diff: only what is ticked in it */
 
-/* a drawer of the disk in the list for a kit */
-static BOOL kitdir(const Tree *t, const TNode *n) { return t->mode == TM_REVIEW && t->kit && isdir(n) && !n->id; }
+/* a drawer of the disk in the list of Create diff */
+static BOOL diffdir(const Tree *t, const TNode *n) { return t->mode == TM_REVIEW && t->diff && isdir(n) && !n->id; }
 static BOOL in_whole(const TNode *n) { for (; n; n = n->parent) if (n->flags & TN_WHOLE) return TRUE; return FALSE; }
 
 /* one walk: how many changes and ticks each line holds */
@@ -307,7 +305,7 @@ static LONG ignored(Tree *t, const TNode *n)
     LONG k, i;
     node_path(n, t->path, sizeof(t->path));
     k = ss_in_kit(t->path);
-    if (k < 0 || ab_stricmp(ss_kitname(k), SS_IGNORED)) return -1;
+    if (k < 0) return -1;
     for (i = 0; i < t->nback; i++) {
         ULONG l = strlen(t->back[i]);
         if (!ab_strnicmp(t->back[i], t->path, l) && (!t->path[l] || t->path[l] == '/')) return 0;
@@ -337,7 +335,7 @@ static LONG state(Tree *t, const TNode *n)
     if (n->flags & TN_NEVER) return ST_NONE;
     if ((n->flags & TN_SELF) && n->kind == RK_CLASH) return ST_BOTH;
     if (!n->nself) return ST_NONE;
-    if (kitdir(t, n) && n->non && !in_whole(n) && (n->non != n->nself || !(n->flags & TN_SELF))) return ST_PLUS;
+    if (diffdir(t, n) && n->non && !in_whole(n) && (n->non != n->nself || !(n->flags & TN_SELF))) return ST_PLUS;
     return !n->non ? ST_OFF : n->non == n->nself ? ST_ON : ST_PART;
 }
 
@@ -353,7 +351,7 @@ static void set_below(TNode *top, BOOL on)
     for (n = top->parent; n; n = n->parent) n->flags &= (UBYTE)~TN_WHOLE;      /* something is left out */
 }
 
-/* A kit gets all of this drawer, also what is the same on the master and what comes later. */
+/* All of this drawer, also what is the same on the master and what comes later. */
 static void set_whole(Tree *t, TNode *n)
 {
     if (!n->parent && !ab_stricmp(n->name, "S")) {
@@ -409,7 +407,7 @@ static void toggle(Tree *t, TNode *n)
     if (s == ST_NONE) return;
     if (t->mode == TM_REVIEW) {
         if (s == ST_BOTH) both(t, n);
-        else { set_below(n, kitdir(t, n) ? s == ST_OFF : s != ST_ON); count(t); }
+        else { set_below(n, diffdir(t, n) ? s == ST_OFF : s != ST_ON); count(t); }
         return;
     }
     s = ignored(t, n);
@@ -579,13 +577,11 @@ BOOL rv_add(Review *r, const char *path, UBYTE type, ULONG size, const char *wha
     }
 }
 
-void rv_button(Review *r, const char *label) { r->t.extra = label; }
-BOOL rv_extra(const Review *r) { return r->t.washit; }
 void rv_plain(Review *r, const char *legend) { r->t.plain = TRUE; r->t.legend = legend; }
-void rv_kit(Review *r)
+void rv_diff(Review *r)
 {
     rv_plain(r, GS(MSG_ONLY_WHAT_IS_TICKED_IN_IT));
-    r->t.kit = TRUE;
+    r->t.diff = TRUE;
 }
 
 BOOL rv_lines(Review *r, LONG id, const LineInfo *f)
@@ -612,7 +608,7 @@ BOOL rv_lines(Review *r, LONG id, const LineInfo *f)
     n->what = (const char *)l;
     n->id = (WORD)id; n->kind = f->kind; n->first = f->first; n->whole = f->whole; n->canblock = f->canblock;
     n->flags = (UBYTE)(TN_SELF | (f->kind == RK_CHANGE ? TN_ON : 0));
-    if (r->t.kit && f->kind != RK_INFO) { n->kind = RK_CHANGE; n->flags = f->nold ? TN_SELF | TN_ON | TN_OPEN : TN_OPEN; }
+    if (r->t.diff && f->kind != RK_INFO) { n->kind = RK_CHANGE; n->flags = f->nold ? TN_SELF | TN_ON | TN_OPEN : TN_OPEN; }
     if (f->kind == RK_CLASH) r->t.clashes = TRUE;
     for (tail = &r->lfile->child; *tail; tail = &(*tail)->next) ;
     *tail = n;
@@ -623,16 +619,9 @@ BOOL rv_lines(Review *r, LONG id, const LineInfo *f)
         if (!*tail) return FALSE;
         (*tail)->id = -3;
         (*tail)->what = "";
-        if (r->t.kit && !f->nold && f->kind != RK_INFO) (*tail)->flags = TN_SELF | TN_ON;
+        if (r->t.diff && !f->nold && f->kind != RK_INFO) (*tail)->flags = TN_SELF | TN_ON;
     }
     return TRUE;
-}
-
-BOOL rv_on(const Review *r, const char *top)
-{
-    const TNode *n;
-    for (n = r->t.roots; n; n = n->next) if (!ab_stricmp(n->name, top)) return (n->flags & TN_ON) != 0;
-    return FALSE;
 }
 
 BOOL rv_lineon(void *review, LONG i, LONG k)
@@ -790,8 +779,7 @@ static void right_text(Tree *t, const TNode *n, char *b, ULONG size)
         node_path(n, t->path, sizeof(t->path));
         m = ss_in_kit(t->path);
         if (m >= 0) {
-            if (!ab_stricmp(ss_kitname(m), SS_IGNORED)) ab_strlcpy(b, ignored(t, n) ? GS(MSG_IN_THE_IGNORE_PACK) : GS(MSG_SYNCED_AGAIN), size);
-            else snprintf(b, size, GS(MSG_INSTALL_PACK_3), ss_kitname(m));
+            ab_strlcpy(b, ignored(t, n) ? GS(MSG_IN_THE_IGNORE_PACK) : GS(MSG_SYNCED_AGAIN), size);
             return;
         }
         if (isdir(n) && ss_kit_below(t->path)) { ab_strlcpy(b, GS(MSG_SOMETHING_IN_IT_IS_IGNORED), size); return; }
@@ -946,7 +934,7 @@ static void click(Tree *t, WORD mx, WORD my, ULONG sec, ULONG mic)
         t->lrow = -1;
     } else if (t->mode != TM_PICK && mx >= cx && mx < cx + t->rowh + 4) {
         if (t->lrow == -2 - i && DoubleClick(t->lsec, t->lmic, sec, mic)) { set_whole(t, n); t->lrow = -1; }
-        else { toggle(t, n); t->lrow = kitdir(t, n) ? -2 - i : -1; t->lsec = sec; t->lmic = mic; }
+        else { toggle(t, n); t->lrow = diffdir(t, n) ? -2 - i : -1; t->lsec = sec; t->lmic = mic; }
         refresh(t, FALSE);
     } else if (t->lrow == i && DoubleClick(t->lsec, t->lmic, sec, mic)) {
         if (isdir(n)) { open_node(t, n, !(n->flags & TN_OPEN)); refresh(t, TRUE); }
@@ -1022,9 +1010,7 @@ static BOOL run(Tree *t, BOOL *never)
         bl[nb] = GS(MSG_NONE);     bid[nb++] = TID_NONE;
         if (t->clashes) { bl[nb] = GS(MSG_BOTH); bid[nb++] = TID_BOTH; }
         if (!t->plain) { bl[nb] = GS(MSG_NEVER); bid[nb++] = TID_NEVER; }
-        if (t->extra) { bl[nb] = t->extra; bid[nb++] = TID_EXTRA; }
     }
-    t->washit = FALSE;
     bl[nb] = GS(MSG_CANCEL); bid[nb++] = TID_CANCEL;
     bl[nb] = t->go;    bid[nb++] = TID_DONE;
 
@@ -1153,7 +1139,6 @@ static BOOL run(Tree *t, BOOL *never)
                 case TID_BOTH:  both_button(t, n); refresh(t, FALSE); break;
                 case TID_NEVER: if (n) { never_touch(t, n, never); refresh(t, FALSE); } break;
                 case TID_CANCEL: done = TRUE; break;
-                case TID_EXTRA:  t->washit = ok = done = TRUE; break;
                 case TID_DONE:
                     if (t->text) {
                         ab_strlcpy(t->text, (const char *)((struct StringInfo *)t->g_text->SpecialInfo)->Buffer, t->textsize);

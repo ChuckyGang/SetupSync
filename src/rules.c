@@ -51,7 +51,7 @@ static const char *const ask[] = { "Prefs/Env-Archive", "S", "WBStartup", NULL }
 static Machine cur;
 static BOOL    everything, grounding, kitting;
 
-/* ---- the kits of this machine: S/SetupSync/Kits/<name>.cat --------------------------- */
+/* ---- what this machine ignores: S/SetupSync/Kits/<name>.cat --------------------------- */
 typedef struct { char *path; UBYTE dir, kit; } KitPath;
 static KitPath *kp;
 static LONG     nkp, maxkp, nkits;
@@ -64,40 +64,52 @@ void ss_kits_free(void)
     kp = NULL; maxkp = nkits = 0;
 }
 
+typedef struct { const char *ext; BOOL ok; } Names;
 static BOOL kit_fn(void *ud, const PInfo *pi)
 {
+    Names *n = (Names *)ud;
     ULONG l = strlen(pi->name);
-    if (pi->type != REC_FILE || l < 5 || ab_stricmp(pi->name + l - 4, ".cat")) return TRUE;
-    if (nkits == MAXKITS || l - 4 >= KIT_LEN) { *(BOOL *)ud = FALSE; return FALSE; }
+    if (pi->type != REC_FILE || l < 5 || ab_stricmp(pi->name + l - 4, n->ext)) return TRUE;
+    if (nkits == MAXKITS || l - 4 >= KIT_LEN) { n->ok = FALSE; return FALSE; }
     ab_strlcpy(kitname[nkits++], pi->name, l - 3);
     return TRUE;
 }
 
-/* The ignore pack is written anew as .new, the old one is kept as .old until
- * that has its name: a crash never leaves the machine without a list. */
-static void ig_path(const char *data, const char *ext, char *buf) { char d[AB_PATHLEN]; ab_join(d, sizeof(d), data, SS_KITDIR); snprintf(buf, AB_PATHLEN, "%s/%s%s", d, SS_IGNORED, ext); }
-static void ig_settle(const char *data)
+/* A list is written anew as .new, the old one is kept as .old until that has
+ * its name: a crash never leaves the machine without a list. */
+static void list_path(const char *data, const char *name, const char *ext, char *buf) { char d[AB_PATHLEN]; ab_join(d, sizeof(d), data, SS_KITDIR); snprintf(buf, AB_PATHLEN, "%s/%s%s", d, name, ext); }
+static void settle(const char *data, const char *name)
 {
     char cat[AB_PATHLEN], old[AB_PATHLEN], neu[AB_PATHLEN];
-    ig_path(data, ".cat", cat); ig_path(data, ".old", old); ig_path(data, ".new", neu);
+    list_path(data, name, ".cat", cat); list_path(data, name, ".old", old); list_path(data, name, ".new", neu);
     if (!plat_exists(cat) && plat_exists(old)) plat_rename(old, cat);
     if (!plat_exists(cat)) return;
     if (plat_exists(old)) plat_delete(old);
     if (plat_exists(neu)) plat_delete(neu);
 }
 
-BOOL ss_unignore(const char *data, char **paths, LONG n, Report *rep)
+/* The names of the lists, those with ext; FALSE: too many, or it cannot be read. */
+static BOOL list_names(const char *data, const char *ext)
+{
+    char dir[AB_PATHLEN];
+    Names n;
+    n.ext = ext; n.ok = TRUE;
+    nkits = 0;
+    ab_join(dir, sizeof(dir), data, SS_KITDIR);
+    return !plat_exists(dir) || (!plat_scandir(dir, kit_fn, &n) && n.ok);
+}
+
+static BOOL unignore_one(const char *data, const char *name, char **paths, LONG n, ULONG *gone, Report *rep)
 {
     char *t = (char *)mem_alloc(3 * AB_PATHLEN), *cat = t, *old = t + AB_PATHLEN, *neu = old + AB_PATHLEN;
     SCat *c = (SCat *)mem_alloc(2 * sizeof(SCat));
     SRec *r = (SRec *)mem_alloc(sizeof(SRec));
     SHdr h;
     LONG i, rc = -1;
-    ULONG left = 0, gone = 0;
+    ULONG left = 0, out_n = 0;
     BOOL ok = FALSE;
     if (!t || !c || !r) { rep_msg(rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); goto out; }
-    ig_settle(data);
-    ig_path(data, ".cat", cat); ig_path(data, ".old", old); ig_path(data, ".new", neu);
+    list_path(data, name, ".cat", cat); list_path(data, name, ".old", old); list_path(data, name, ".new", neu);
     if (!sc_open(&c[0], cat, &h)) { rep_msg(rep, RL_ERROR, GS(MSG_THE_IGNORE_PACK_CANNOT_BE_READ)); goto out; }
     ok = sc_create(&c[1], neu, &h);
     while (ok && (rc = sc_next(&c[0], r)) == 1) {
@@ -108,20 +120,30 @@ BOOL ss_unignore(const char *data, char **paths, LONG n, Report *rep)
             if (!ab_strnicmp(r->path, paths[i], k) && (!r->path[k] || r->path[k] == '/')) out = TRUE;
             else if (r->type == REC_DIR && !ab_strnicmp(paths[i], r->path, l) && paths[i][l] == '/') r->flags |= SRF_OUT;       /* no longer all in it */
         }
-        if (out) { gone++; continue; }
+        if (out) { out_n++; continue; }
         if (!(r->flags & SRF_OUT)) left++;
         ok = sc_put(&c[1], r);
     }
     ok = ok && !rc && sc_finish(&c[1]);
     sc_close(&c[0]);
     ok = ok && plat_rename(cat, old) && (left ? plat_rename(neu, cat) : plat_delete(neu));
-    if (ok) plat_delete(old);
-    else { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_WRITE_THE_IGNORE_PACK_IT)); }
-    if (ok) rep_msg(rep, RL_INFO, GS(MSG_FILES_AND_DRAWERS_ARE_NOT), (unsigned long)gone);
+    if (ok) { plat_delete(old); *gone += out_n; }
+    else rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_WRITE_THE_IGNORE_PACK_IT));
 out:
     if (c) { sc_close(&c[0]); sc_close(&c[1]); mem_free(c); }
-    if (t) { if (!ok) ig_settle(data); mem_free(t); }
+    if (t) { if (!ok) settle(data, name); mem_free(t); }
     if (r) mem_free(r);
+    return ok;
+}
+
+BOOL ss_unignore(const char *data, char **paths, LONG n, Report *rep)
+{
+    LONG i;
+    ULONG gone = 0;
+    BOOL ok = ss_kits_load(data) && nkits;
+    if (!ok) { rep_msg(rep, RL_ERROR, GS(MSG_THE_IGNORE_PACK_CANNOT_BE_READ)); return FALSE; }
+    for (i = 0; ok && i < nkits; i++) ok = unignore_one(data, kitname[i], paths, n, &gone, rep);
+    if (ok) rep_msg(rep, RL_INFO, GS(MSG_FILES_AND_DRAWERS_ARE_NOT), (unsigned long)gone);
     return ok;
 }
 
@@ -135,9 +157,10 @@ BOOL ss_kits_load(const char *data)
     LONG i, k, gap, rc;
     BOOL ok = c && r;
     ss_kits_free();
-    ig_settle(data);
+    settle(data, SS_IGNORED);
+    if (list_names(data, ".old")) for (i = 0; i < nkits; i++) settle(data, kitname[i]);
     ab_join(dir, sizeof(dir), data, SS_KITDIR);
-    if (ok && plat_exists(dir) && plat_scandir(dir, kit_fn, &ok)) ok = FALSE;
+    ok = list_names(data, ".cat") && ok;
     for (i = 0; ok && i < nkits; i++) {
         snprintf(path, sizeof(path), "%s/%s.cat", dir, kitname[i]);
         if (!sc_open(c, path, &h)) { ok = FALSE; break; }
@@ -167,7 +190,7 @@ BOOL ss_kits_load(const char *data)
     return ok;
 }
 
-/* Is something below this drawer in a kit? */
+/* Is something below this drawer ignored? */
 BOOL ss_kit_below(const char *path)
 {
     LONG i;
@@ -179,7 +202,7 @@ BOOL ss_kit_below(const char *path)
 LONG ss_kits(void) { return nkits; }
 const char *ss_kitname(LONG i) { return kitname[i]; }
 
-/* The kit a path is in, or in a drawer of: its number, or -1. */
+/* The list a path is in, or in a drawer of: its number, or -1. */
 LONG ss_in_kit(const char *path) { return ss_in_this_kit(path, -1); }
 LONG ss_in_this_kit(const char *path, LONG kit)
 {
@@ -193,7 +216,7 @@ LONG ss_in_this_kit(const char *path, LONG kit)
             LONG m = (lo + hi) / 2;
             int c = ss_pathcmp(kp[m].path, b);
             if (!c) {
-                while (m && !ss_pathcmp(kp[m - 1].path, b)) m--;      /* more kits may have it */
+                while (m && !ss_pathcmp(kp[m - 1].path, b)) m--;      /* more lists may have it */
                 for (; m < nkp && !ss_pathcmp(kp[m].path, b); m++)
                     if ((l == full || kp[m].dir) && (kit < 0 || kp[m].kit == kit)) return kp[m].kit;
                 break;

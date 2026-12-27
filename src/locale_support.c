@@ -31,7 +31,7 @@ void LocaleOpen(void)
          * this build's -DNO_INLINE_STDARG, so we call OpenCatalogA directly. */
         struct TagItem tags[] = {
             { OC_BuiltInLanguage, (ULONG)"english" },
-            { OC_Version,         1 },
+            { OC_Version,         2 },     /* "#version" in SetupSync.cd */
             { TAG_DONE,           0 },
         };
         SetupSyncCatalog = OpenCatalogA(NULL, (STRPTR)"SetupSync.catalog", tags);

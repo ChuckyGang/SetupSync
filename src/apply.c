@@ -382,10 +382,10 @@ BOOL un_run(const char *sys, const char *data, const char *dir, Report *rep, LON
         if (op_done(r)) continue;
         if (r->o.hasold && !take_away(r)) continue;
         put_new(r);
-        /* The list of a kit is the first step: without it the kit's files would
+        /* The list of what is ignored is the first step: without it those files would
          * be sent to everybody, so nothing may follow. */
         if (!ab_strnicmp(r->o.n.path, SS_DATADIR "/" SS_KITDIR "/", sizeof(SS_DATADIR) + sizeof(SS_KITDIR)) && !op_done(r)) {
-            rep_msg(rep, RL_ERROR, GS(MSG_THE_INSTALL_PACK_S_LIST_CANNOT));
+            rep_msg(rep, RL_ERROR, GS(MSG_THE_LIST_OF_WHAT_IS_IGNORED));
             goto out;
         }
     }

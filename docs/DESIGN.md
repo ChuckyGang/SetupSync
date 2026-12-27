@@ -231,7 +231,7 @@ Never list); those are marked for new machines only. Nothing stays out but
 * What is here exactly as in the ground install is never offered as new.
 * Protection bits for group and other are not compared: some filesystems drop them.
 
-## 5e. Create diff: ignore pack and install pack
+## 5e. Create diff: what a machine ignores
 
 The plan: the template is published, somebody installs it and then whatever is
 needed to get that machine running, and starts the program again. It finds what is
@@ -242,14 +242,10 @@ files that are.
 new or different from the master, the ground install's starter files included, also
 in groups that are not synced (`ss_kit_found()`), and single new startup lines. Files
 deleted here are not found. All of it is ticked; what is unticked is left as it is
-(Publish offers it). Then it asks what to do with the ticked ones:
-
-* **Ignore pack** (`IGNORE`): this machine keeps them for itself. Only a list,
-  `S/SetupSync/Kits/Ignore pack.cat`; nothing is copied. Run again it finds only
-  what is new since, and adds it. What is in it stays ignored when it is deleted.
-* **Install pack** (`PACK=<name>`): ignored here too, and the files are saved on the
-  master for other machines. In the source, and on the disk, it is called a kit.
-
+(Publish offers it). The ticked ones go into the **ignore pack** (`IGNORE`): this
+machine keeps them for itself. It is only a list, `S/SetupSync/Kits/Ignore pack.cat`;
+nothing is copied. Run again it finds only what is new since, and adds it. What is in
+it stays ignored when it is deleted.
 What is in a list is never sent, replaced or deleted by Publish and Update. A new
 drawer that is in completely is in with all that ever comes into it; one that is in
 partly is marked (record flag 4) and stands only for what is listed. A list that
@@ -262,31 +258,18 @@ The program's data is in `S/SetupSync` of the system it belongs to, not beside t
 program: that may be started from another partition, or be there twice, and a copy
 that does not know the ignore pack would send what is in it.
 
-### Install packs
+V0.2 could also save the ticked files on the master as an **install pack** for other
+machines. That is gone: a pack knew nothing of what it depends on, or of the revision it
+was made at. Software reaches a machine only as revisions, in order. A list such a pack
+left on a machine still counts, and unticking in **Never touch...** works for it too.
 
-* On the master one is `Kits/<name>/`, a small master of its own: a version holds
-  all its files, and the last two versions are kept.
-* **Delete...** in the list (`DELETEPACK=<name>`) takes a pack off the master. It is
-  renamed to `Kits/.deleted` first. Machines that have it keep files and list.
-* Startup lines are kept with the line they come before or after, so they find their
-  place in another startup file. Lines changed or removed are part of it too.
-* The same name again makes it anew: its files as they are now, and what is ticked.
-  Files that are gone here leave it; its old lines stay as first taken. Only a
-  machine that has the newest version may make the next one.
-* **Install pack...** (`INSTALLPACK=<names>`) and the question in New machine put them
-  on a machine. A new version also deletes what the one before had, unless it was
-  changed here. The machine's Never touch list counts more.
-
-In the list a drawer the master has too shows **+**: only what is ticked in it goes into
-the pack. A double click on the + makes it a tick: ALL files in that drawer, also those
+In the list a drawer the master has too shows **+**: only what is ticked in it is
+ignored. A double click on the + makes it a tick: ALL files in that drawer, also those
 that are the same on the master and those that come later (`WHOLE=`). `S` cannot be taken
 as a whole, because the startup files go line by line. A drawer that is new itself has a tick.
 
-What is in the ignore pack is ticked in **Never touch...**; unticked, it is synced
+What is ignored is ticked in **Never touch...**; unticked, it is synced
 like all else again (`UNIGNORE=`). Its `;NOSYNC` lines are taken out by hand.
-
-Not there: moving something from the ignore pack to an install pack, and removing an
-install pack from a machine later than `UNDO` can.
 
 ## 5f. Roll back
 
@@ -295,7 +278,7 @@ of the master. It is an update to that revision instead of the newest, so it is 
 on the machine that installed and published something and on one that fetched it: what
 came later goes, what was deleted later comes back, startup lines too.
 
-* Left alone: packs, the Never touch list, settings that are not synced, and what was
+* Left alone: what is ignored, the Never touch list, settings that are not synced, and what was
   never published. A file that came later goes also when it was changed since.
 * *Only this machine*: Update brings the newer things again.
 * *All machines* (`ALL`): the master gets a new revision with the old one's list. Its data
@@ -303,7 +286,7 @@ came later goes, what was deleted later comes back, startup lines too.
   follow with their next Update.
 
 `UNDO`, only in the Shell, takes back the last thing SetupSync did to this machine, from
-the copies kept there: an update, a pack, startup lines. It says first what that is, and
+the copies kept there: an update, the ignore pack, startup lines. It says first what that is, and
 leaves alone what is on the Never touch list. A new machine's own installation cannot be
 taken back: that would delete it all.
 

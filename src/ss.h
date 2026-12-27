@@ -94,10 +94,11 @@ BOOL  mc_save(Machine *m, const char *data);
 void  ss_rules(const Machine *m, BOOL all);
 void  ss_rules_ground(void);       /* all files go along: Never counts as not synced */
 BOOL  ss_rules_all(void);
-void  ss_rules_kit(void);          /* making a kit: what is in one counts as not synced */
-/* The kits installed or made here.  What is in one is never synced. */
-#define SS_IGNORED "Ignore pack"   /* the list that is only here: no install pack has this name */
-#define SS_KITDIR "Kits"           /* in S/SetupSync and on the master */
+void  ss_rules_kit(void);          /* Create diff: what is ignored counts as not synced */
+/* The lists of what this machine ignores: the ignore pack, and what V0.2 left as
+ * "install packs".  What is in one is never synced. */
+#define SS_IGNORED "Ignore pack"   /* the list Create diff writes      */
+#define SS_KITDIR "Kits"           /* in S/SetupSync                   */
 #define KIT_LEN  27                /* a name with .cat has 30 characters  */
 #define MAXKITS  32
 BOOL  ss_kits_load(const char *data);
@@ -105,7 +106,7 @@ void  ss_kits_free(void);
 LONG  ss_kits(void);
 const char *ss_kitname(LONG i);
 LONG  ss_in_kit(const char *path);           /* its number, or -1 */
-/* Out of the ignore pack again: these paths, with all in them. */
+/* Not ignored any more: these paths, with all in them. */
 BOOL  ss_unignore(const char *data, char **paths, LONG n, Report *rep);
 BOOL  ss_is_never(const char *path);           /* on the machine's own list */
 BOOL  ss_kit_below(const char *path);          /* is something in this drawer in one? */
@@ -248,7 +249,7 @@ typedef struct {
     void  *ud;
     LONG  (*line)(void *ud, LONG i);           /* the same for change i of a startup file; -2 = never again, -3 = block my lines */
     BOOL  starters;                            /* new "ask" files go as starter files only */
-    const char *whole[MAXPICK]; LONG nwhole;   /* packs: these drawers with ALL that is in them, now and later */
+    const char *whole[MAXPICK]; LONG nwhole;   /* Create diff: these drawers with ALL that is in them, now and later */
     BOOL   back;                  /* rolling back: settings and what was changed since too */
 } Pick;
 
@@ -270,7 +271,7 @@ typedef struct {
     ULONG  splitmb, rev;                       /* rev: this machine's    */
     LONG   cur;                                /* the master's           */
     BOOL   have_state;
-    BOOL   kit;                                /* finding what belongs in a kit    */
+    BOOL   kit;                                /* finding what only this machine has */
     BOOL   starter;                            /* publish: renew the starter files */
     BOOL   deploy;                             /* update: onto an empty partition  */
     BOOL   ground;                             /* publish: a new master with all files;
@@ -306,22 +307,13 @@ BOOL  ss_picked(const char *const *list, LONG n, const char *path);
 /* After ss_publish(): put ;NOSYNC around the lines that were blocked in the list. */
 BOOL  ss_block(Sync *s);
 
-/* ---- kits (sync.c) ----------------------------------------------------- */
+/* ---- Create diff (sync.c) ----------------------------------------------- */
 /* Is it something only this machine has?  0 = no, 1 = yes, 2 = perhaps: the
  * master has another one.  After a walk (which shows the startup files). */
-LONG  ss_kit_found(const Diff *d);
+LONG  ss_own_found(const Diff *d);
 typedef BOOL (*LineSel)(void *ud, LONG i, LONG k);     /* line k of change i of the startup files */
-BOOL  ss_kit_name(const char *name);                   /* a good name?            */
-ULONG ss_kit_here(const char *sys, const char *name);     /* its version, 0 = none */
-LONG  ss_kit_there(const char *master, const char *name);
-/* The kit gets what p takes and sel says, and renews what it had. */
-BOOL  ss_kit_make(Sync *s, const Pick *p, LineSel sel, const char *name);
 /* This machine keeps for itself what p takes and sel says; adds to what it ignores. */
 BOOL  ss_ignore(Sync *s, const Pick *p, LineSel sel);
-BOOL  ss_kit_delete(const char *master, const char *machine, const char *name, Report *rep);     /* off the master only */
-BOOL  ss_kit_install(Sync *s, Pick *p, const char *name, LONG *failed);
-typedef BOOL (*KitFn)(void *ud, const char *name);
-BOOL  ss_kit_list(const char *master, KitFn fn, void *ud);
 
 /* ---- lines.c: the startup files, line by line --------------------------- */
 #define TX_DIR "SetupSync-Data/Startup/"       /* on the master: before S/...        */
@@ -345,16 +337,11 @@ LONG  tx_how(const Pick *p, LONG i);           /* 0 = nothing is done with it */
 BOOL  tx_commit(Sync *s, const Pick *p, const char *statefile, ULONG *n);
 const char *tx_out(LONG *i);
 BOOL  tx_write(const char *path, LONG i);
-/* For kits: only the changes sel (or p) says, down to single lines; they get
- * ;NOSYNC here with tx_commit() and tx_blocks(). */
+/* For Create diff: only the changes sel (or p) says, down to single lines; they
+ * get ;NOSYNC here with tx_commit() and tx_blocks(). */
 BOOL  tx_keep(const Pick *p, LineSel sel, void *ud);
 BOOL  tx_onmaster(const char *path);
-BOOL  tx_kit_had(const char *path, const char *file);  /* what the kit has so far */
-const char *tx_kit_next(LONG *i);
-BOOL  tx_kit_write(const char *file, LONG i);
-/* The lines of a kit into target; *changed: out was written. */
-BOOL  tx_kit_put(const char *kitfile, const char *target, const char *out, BOOL *changed);
-BOOL  tx_kit_state(const char *state, const char *path, const char *kitfile);   /* the lines it takes away are settled */
+const char *tx_kept(LONG *i);
 BOOL  tx_blocks(void);                         /* tx_out() then has the files to mark */
 
 /* ---- apply.c: the journal, doing it and undoing it ----------------------- */
@@ -390,8 +377,8 @@ LONG  un_find(const char *data, char *dir, ULONG size);
 typedef struct {
     ULONG  rev, back;             /* this machine's revision, now and then */
     ULONG  added, changed, removed, startup;     /* files */
-    char   pack[KIT_LEN];         /* a pack's list is part of it, or ""  */
-    BOOL   more;                  /* the ignore pack or pack was there before */
+    char   pack[KIT_LEN];         /* a list is part of it: its name, or "" */
+    BOOL   more;                  /* that list was there before */
     BOOL   whole;                 /* a new machine: all of it would go   */
     ABDate date;
 } UnInfo;

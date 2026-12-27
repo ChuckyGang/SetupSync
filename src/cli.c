@@ -19,10 +19,10 @@
 
 #define TEMPLATE "STATUS/S,PUBLISH/S,UPDATE/S,UNDO/S,RESUME/S,HISTORY/S,VERIFY/S,UNLOCK/S,LIST/K," \
                  "MASTER/K,MACHINE/K,SYS/K,DATA/K,COMMENT/K,SKIP/K,ONLY/K,CONFLICT/K,PREVIEW/S,YES/S," \
-                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,PACK/K,INSTALLPACK/K,DELETEPACK/K,PACKS/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,HELP/S"
+                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,HELP/S"
 enum { A_STATUS, A_PUBLISH, A_UPDATE, A_UNDO, A_RESUME, A_HISTORY, A_VERIFY, A_UNLOCK, A_LIST,
        A_MASTER, A_MACHINE, A_SYS, A_DATA, A_COMMENT, A_SKIP, A_ONLY, A_CONFLICT, A_PREVIEW, A_YES,
-       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_KIT, A_INSTALLKIT, A_DELKIT, A_KITS, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_HELP, A_COUNT };
+       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_HELP, A_COUNT };
 
 static void outf(const char *fmt, ...)
 {
@@ -59,13 +59,8 @@ void cli_usage(void)
          "SetupSync DIFF                      what this machine has and the master does not\n"
          "SetupSync IGNORE                    make that the machine's own: not synced any more,\n"
          "                                    nothing is copied. Again later: adds what is new\n"
-         "          WHOLE=<drawers>           with IGNORE or PACK: all in them, now and later\n"
-         "SetupSync UNIGNORE=<what>           out of the ignore pack again (paths)\n"
-         "SetupSync PACK=<name>               the same, and saved on the master as an install\n"
-         "                                    pack for other machines; the same name renews it\n"
-         "SetupSync INSTALLPACK=<names>       install packs, also with DEPLOY; UNDO takes the last away\n"
-         "SetupSync DELETEPACK=<name>         takes it off the master; machines keep their files\n"
-         "SetupSync PACKS                     the packs on the master, and their version here\n\n");
+         "          WHOLE=<drawers>           with IGNORE: all in them, now and later\n"
+         "SetupSync UNIGNORE=<what>           out of the ignore pack again (paths)\n\n");
     outf("PUBLISH and UPDATE show the list first and ask. PREVIEW only shows it, YES does not ask.\n"
          "SKIP=<what>  ONLY=<what>            paths or patterns, separated by |\n"
          "CONFLICT=SKIP|MINE|MASTER|BOTH      files changed on both sides (UPDATE)\n"
@@ -78,7 +73,7 @@ static const char *const chname[] = { "same", "new", "changed", "attributes", "d
 #define V_STATUS  0
 #define V_PUBLISH 1
 #define V_UPDATE  2
-#define V_KIT     3
+#define V_DIFF    3
 typedef struct {
     LONG  view;
     const Pick *p;
@@ -102,8 +97,8 @@ static BOOL show(void *ud, const Diff *d)
     Show *t = (Show *)ud;
     LONG a = t->view == V_PUBLISH ? ss_act_publish(t->p, d) : t->view == V_UPDATE ? ss_act_update(t->p, d) : ACT_NO;
     if (d->scan) t->here++;
-    if (t->view == V_KIT) {
-        LONG f = ss_kit_found(d);
+    if (t->view == V_DIFF) {
+        LONG f = ss_own_found(d);
         const SRec *now = d->own ? d->own : d->scan;
         if (!f) return TRUE;
         if (ss_picked(t->p->skip, t->p->nskip, d->path) || ((t->p->nonly || f == 2) && !ss_picked(t->p->only, t->p->nonly, d->path))) { t->left++; if (f == 2) line("!", "conflict", d, now); return TRUE; }
@@ -167,7 +162,7 @@ static BOOL show_lines(Sync *s, const Pick *p, LONG way, Show *t)
     LineInfo f;
     LONG i, k;
     if (!tx_plan(s, way == V_UPDATE)) return FALSE;
-    if (t->view == V_KIT) {
+    if (t->view == V_DIFF) {
         for (i = 0; i < tx_count(); i++) {
             BOOL off;
             if (!tx_info(i, &f) || f.whole) continue;
@@ -200,7 +195,7 @@ static BOOL look(Sync *s, const Pick *p, LONG view, Show *t)
     memset(t, 0, sizeof(*t));
     t->starter = s->starter;
     t->view = view; t->p = p;
-    if (view == V_KIT && !ss_walk(s, nothing, NULL)) return FALSE;       /* shows which startup files the master has */
+    if (view == V_DIFF && !ss_walk(s, nothing, NULL)) return FALSE;       /* shows which startup files the master has */
     return ss_walk(s, show, t) && (view == V_STATUS ? show_lines(s, p, V_UPDATE, t) && show_lines(s, p, V_PUBLISH, t) : show_lines(s, p, view, t));
 }
 
@@ -253,14 +248,14 @@ static void split(char *t, const char **to, LONG *n)
 /* Show, ask, let the user untick more, until yes or no. */
 static BOOL agree(Sync *s, Pick *p, LONG view, BOOL preview, BOOL yes, BOOL many, LONG *rc)
 {
-    const char *verb = view == V_PUBLISH ? GS(MSG_PUBLISH) : view == V_KIT ? GS(MSG_IT_WAS) : GS(MSG_UPDATE);
+    const char *verb = view == V_PUBLISH ? GS(MSG_PUBLISH) : view == V_DIFF ? GS(MSG_IT_WAS) : GS(MSG_UPDATE);
     for (;;) {
         Show t;
         char ans[256], size[24];
         BOOL mass;
         if (!look(s, p, view, &t)) { *rc = RETURN_ERROR; return FALSE; }
         ab_sizestr(t.bytes, size, sizeof(size));
-        if (view == V_KIT) outf(GS(MSG_FOUND), (unsigned long)t.out, size);
+        if (view == V_DIFF) outf(GS(MSG_FOUND), (unsigned long)t.out, size);
         else outf(GS(MSG_CHANGES_OF_THEM_DELETIONS), (unsigned long)(t.in + t.out), size, (unsigned long)t.deleted);
         if (t.first) outf(GS(MSG_STARTER_FILES), (unsigned long)t.first);
         if (t.left) outf(GS(MSG_LEFT_OUT), (unsigned long)t.left);
@@ -269,7 +264,7 @@ static BOOL agree(Sync *s, Pick *p, LONG view, BOOL preview, BOOL yes, BOOL many
         outf("\n");
         *rc = RETURN_OK;
         if (preview) return FALSE;
-        if (view == V_KIT && (!t.out || (p->nwhole && yes))) return TRUE;                     /* it may only be renewed */
+        if (view == V_DIFF && (!t.out || (p->nwhole && yes))) return TRUE;                     /* only whole drawers */
         if (!(t.in + t.out + t.first)) return view == V_UPDATE;       /* an update still moves the state on */
         mass = ss_mass(t.deleted, t.here);
         if (yes) {
@@ -342,32 +337,6 @@ static void show_machine(const Machine *m, const char *sys)
     outf(GS(MSG_NEVER_TOUCHED));
     for (i = 0; i < m->nnever; i++) outf("  %s\n", m->never[i]);
     if (!m->nnever) outf(GS(MSG_NOTHING_MORE));
-}
-
-typedef struct { Report *rep; const char *sys, *master; LONG n; } KitShow;
-static BOOL kit_line(void *ud, const char *name)
-{
-    KitShow *k = (KitShow *)ud;
-    ULONG here = ss_kit_here(k->sys, name);
-    outf(GS(MSG_VERSION), name, (long)ss_kit_there(k->master, name));
-    if (here) outf(GS(MSG_HERE_VERSION), (unsigned long)here);
-    outf("\n");
-    k->n++;
-    return TRUE;
-}
-
-/* One after another; FALSE: one did not work. */
-static BOOL install_kits(Sync *s, Pick *p, const char *sys, Machine *m, char *names, Report *rep, LONG *failed)
-{
-    const char *n[MAXPICK];
-    LONG c = 0, i, f;
-    split(names, n, &c);
-    for (i = 0; i < c; i++) {
-        ss_open(s, p, sys, NULL, m, FALSE, rep);
-        if (!ss_kit_install(s, p, n[i], &f)) return FALSE;
-        *failed += f;
-    }
-    return TRUE;
 }
 
 static LONG run(SIPTR *a, Report *rep)
@@ -461,35 +430,8 @@ static LONG run(SIPTR *a, Report *rep)
         split((char *)a[A_UNIGNORE], w, &c);
         return ss_unignore(s.data, (char **)w, c, rep) ? RETURN_OK : RETURN_ERROR;
     }
-    if (a[A_DELKIT]) {
-        if (!m.name[0]) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_MACHINE_HAS_NO_NAME_YET_2)); return rc; }
-        return ss_kit_delete(s.master, m.name, (char *)a[A_DELKIT], rep) ? RETURN_OK : RETURN_ERROR;
-    }
-    if (a[A_KITS]) {
-        KitShow k;
-        k.rep = rep; k.sys = sys; k.master = s.master; k.n = 0;
-        if (!ss_kit_list(s.master, kit_line, &k)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_READ_THE_INSTALL_PACKS_2)); return rc; }
-        if (!k.n) outf(GS(MSG_THERE_IS_NO_INSTALL_PACK_ON_THE));
-        return RETURN_OK;
-    }
-    if (a[A_INSTALLKIT] && !deploy) {
-        if (a[A_DATA]) { rep_msg(rep, RL_ERROR, GS(MSG_INSTALL_PACKS_DO_NOT_GO_WITH)); return rc; }
-        if (!m.name[0]) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_MACHINE_HAS_NO_NAME_YET_2)); return rc; }
-        if (!install_kits(&s, &p, sys, &m, (char *)a[A_INSTALLKIT], rep, &failed)) return RETURN_ERROR;
-        return failed ? RETURN_WARN : RETURN_OK;
-    }
-    if (deploy && a[A_INSTALLKIT]) {                   /* before anything is installed */
-        char *names = ab_strdup((char *)a[A_INSTALLKIT]);
-        const char *n[MAXPICK];
-        LONG c = 0, i;
-        BOOL good = names != NULL;
-        split(names, n, &c);
-        for (i = 0; i < c && good; i++) if (!ss_kit_name(n[i]) || ss_kit_there(s.master, n[i]) <= 0) { rep_msg(rep, RL_ERROR, GS(MSG_THERE_IS_NO_INSTALL_PACK_ON_THE_2), n[i]); good = FALSE; }
-        if (names) mem_free(names);
-        if (!good || a[A_DATA]) return rc;
-    }
-    if ((a[A_IGNORE] != 0) + (a[A_KIT] != 0) + (a[A_DIFF] != 0) > 1) { rep_msg(rep, RL_ERROR, GS(MSG_DIFF_IGNORE_OR_PACK_ONE_AT_A)); return rc; }
-    view = a[A_KIT] || a[A_IGNORE] || a[A_DIFF] ? V_KIT : a[A_PUBLISH] ? V_PUBLISH : a[A_UPDATE] || a[A_DEPLOY] || a[A_ROLLBACK] ? V_UPDATE : V_STATUS;
+    if (a[A_IGNORE] && a[A_DIFF]) { rep_msg(rep, RL_ERROR, GS(MSG_DIFF_OR_IGNORE_ONE_AT_A)); return rc; }
+    view = a[A_IGNORE] || a[A_DIFF] ? V_DIFF : a[A_PUBLISH] ? V_PUBLISH : a[A_UPDATE] || a[A_DEPLOY] || a[A_ROLLBACK] ? V_UPDATE : V_STATUS;
     if (view != V_STATUS && !m.name[0]) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_MACHINE_HAS_NO_NAME_YET_2)); return rc; }
     if (view != V_STATUS && a[A_PREVIEW] == 0 && !a[A_DIFF]) {
         BOOL told = a[A_MACHINE] || a[A_DESC] || a[A_MASTER] || a[A_SYNC] || a[A_NOSYNC] || a[A_NEVER] || a[A_ALLOW];
@@ -513,7 +455,7 @@ static LONG run(SIPTR *a, Report *rep)
         if (!ms_id(s.master, id, rep)) return rc;
         s.ground = catchup = id[0] != 0;
     }
-    s.kit = view == V_KIT;
+    s.kit = view == V_DIFF;
     split((char *)a[A_WHOLE], p.whole, &p.nwhole);
     if (a[A_ROLLBACK]) { s.target = (LONG)strtoul((char *)a[A_ROLLBACK], NULL, 10); if (s.target < 1) s.target = -1; p.back = TRUE; }
     if (!ss_prepare(&s, a[A_FULL] != 0, &st)) return rc;
@@ -528,8 +470,7 @@ static LONG run(SIPTR *a, Report *rep)
     if (view == V_PUBLISH && s.rev != (ULONG)s.cur) { rep_msg(rep, RL_ERROR, GS(MSG_THE_MASTER_HAS_A_NEWER_REVISION)); return rc; }
     if (view == V_UPDATE && !s.cur) { rep_msg(rep, RL_ERROR, GS(MSG_THE_MASTER_IS_EMPTY_PUBLISH)); return rc; }
     if (!agree(&s, &p, view, a[A_PREVIEW] || a[A_DIFF], a[A_YES] != 0, a[A_MANY] != 0, &rc)) return rc;
-    if (view == V_KIT && a[A_IGNORE]) return ss_ignore(&s, &p, NULL) ? RETURN_OK : RETURN_ERROR;
-    if (view == V_KIT) return ss_kit_make(&s, &p, NULL, (char *)a[A_KIT]) ? RETURN_OK : RETURN_ERROR;
+    if (view == V_DIFF) return ss_ignore(&s, &p, NULL) ? RETURN_OK : RETURN_ERROR;
     if (view == V_PUBLISH) {
         if (!ss_publish(&s, &p)) return RETURN_ERROR;
         ms_machine(s.master, &m, (ULONG)ms_current(s.master, rep), TRUE);
@@ -544,11 +485,6 @@ static LONG run(SIPTR *a, Report *rep)
         failed += more;
     }
     ms_machine(s.master, &m, (ULONG)s.cur, TRUE);
-    if (deploy && a[A_INSTALLKIT]) {
-        LONG more = 0;
-        if (!install_kits(&s, &p, sys, &m, (char *)a[A_INSTALLKIT], rep, &more)) { rep_msg(rep, RL_ERROR, GS(MSG_THE_INSTALLATION_IS_THERE_BUT), sys); return RETURN_ERROR; }
-        failed += more;
-    }
     if (deploy) outf(GS(MSG_IS_READY_ADD_IT_TO_2), s.sys);
     return failed ? RETURN_WARN : RETURN_OK;
 }
@@ -573,7 +509,7 @@ LONG cli_run(void)
         ab_strlcpy(cli_sys, a[A_SYS] ? (const char *)a[A_SYS] : SS_DEFAULT_SYS, sizeof(cli_sys));
         rc = CLI_NO_ARGS;
     } else if (a[A_LIST]) rc = list((const char *)a[A_LIST], &rep);
-    else if (!a[A_STATUS] && !a[A_PUBLISH] && !a[A_UPDATE] && !a[A_UNDO] && !a[A_RESUME] && !a[A_HISTORY] && !a[A_VERIFY] && !a[A_UNLOCK] && !a[A_SETUP] && !a[A_DEPLOY] && !a[A_TAKEOUT] && !a[A_PUTBACK] && !a[A_KIT] && !a[A_DIFF] && !a[A_IGNORE] && !a[A_INSTALLKIT] && !a[A_DELKIT] && !a[A_KITS] && !a[A_ROLLBACK] && !a[A_UNIGNORE]) {
+    else if (!a[A_STATUS] && !a[A_PUBLISH] && !a[A_UPDATE] && !a[A_UNDO] && !a[A_RESUME] && !a[A_HISTORY] && !a[A_VERIFY] && !a[A_UNLOCK] && !a[A_SETUP] && !a[A_DEPLOY] && !a[A_TAKEOUT] && !a[A_PUTBACK] && !a[A_DIFF] && !a[A_IGNORE] && !a[A_ROLLBACK] && !a[A_UNIGNORE]) {
         cli_usage();
         rc = RETURN_WARN;
     } else rc = run(a, &rep);
