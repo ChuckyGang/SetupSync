@@ -49,7 +49,9 @@ revision 1; the old revisions are kept beside it, in a drawer `Old-` with the da
 
 ## 2. Make a new machine
 
-Do this on the template, or on any machine that can reach the master.
+Do this on the template, or on any machine that can reach the master. A system that is only
+used to install others needs no settings: press **Install only** in the Settings window that
+opens at the start. New machine opens, and nothing is saved on the system you work from.
 
 1. Make a partition for the new machine, format it, and leave it empty.
 2. Press **New machine**. Choose the partition and give the machine a name of its own.

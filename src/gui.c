@@ -43,7 +43,7 @@
 
 enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_STOP,
        GID_INFO, GID_LOG };
-enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_GROUP = 220 };
+enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_GROUP = 220 };
 
 struct Line { struct Node node; char text[1]; };
 
@@ -59,6 +59,9 @@ struct Gui {
     UWORD         *pen;
     char           status[200], info[NINFO][200], sys[256], clock[60];
     BOOL           ground;                  /* it has a ground install    */
+    BOOL           only;                    /* not set up, only here to install others */
+    BOOL           go_new;                  /* New machine comes next */
+    char           from[256];               /* the master for that */
     const char    *home;                    /* the system it was started for */
     LONG           known;                   /* the master's revision when last seen, -1 = not yet */
     const char    *phase;                   /* what is going on, for the status line */
@@ -335,6 +338,7 @@ static void set_buttons(struct Gui *g)
     for (i = 0; i < NBUTTONS; i++) {
         LONG id = GID_CHECK + i;
         BOOL can = id == GID_SETTINGS || id == GID_ABOUT || (id == GID_SYSTEM && ab_stricmp(g->sys, g->home)) ||
+                   (id == GID_NEW && g->only && !linked(g)) ||
                    (linked(g) && (id == GID_STARTER ? !g->ground : g->known != 0));
         can = id == GID_STOP ? g->busy : can && !g->busy;
         tag_set(g->g_btn[i], g->win, GA_Disabled, !can);
@@ -453,8 +457,8 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
     struct Window *w = NULL;
     UWORD pad = 4, ww, iw, y, lw, pw, rh, bw, i, ng_n = 0, head_y = 0;
     BOOL ok = FALSE, done = FALSE;
-    const char *bl[3];
-    UWORD bid[3], nb = 0;
+    const char *bl[4];
+    UWORD bid[4], nb = 0;
     const char *dates[3];
 
     if (!work || !f) goto out;
@@ -505,6 +509,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
         }
         y += half * ch + pad;
         bl[nb] = GS(MSG_NEVER_TOUCH); bid[nb++] = FID_NEVER;
+        if (!linked(g)) { bl[nb] = GS(MSG_INSTALL_ONLY); bid[nb++] = FID_ONLY; }
     }
     bl[nb] = GS(MSG_CANCEL); bid[nb++] = FID_CANCEL;
     bl[nb] = target ? GS(MSG_GO_ON_DOTS) : GS(MSG_SAVE); bid[nb++] = FID_OK;
@@ -547,6 +552,10 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
             case FID_NEVER:
                 for (i = 0; i < ng_n; i++) if (chk[i]->Flags & GFLG_SELECTED) work->share &= ~(1UL << i); else work->share |= 1UL << i;
                 tree_never(e, g->sys, work, &g->rep);
+                break;
+            case FID_ONLY:
+                if (f->v[3][0]) ab_strlcpy(g->from, f->v[3], sizeof(g->from));
+                g->only = g->go_new = done = TRUE;
                 break;
             case FID_CANCEL: done = TRUE; break;
             case FID_OK:
@@ -594,7 +603,7 @@ static BOOL settings(struct Gui *g)
 static void begin(struct Gui *g)
 {
     load_system(g);
-    if (!linked(g) && !settings(g)) add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR));
+    if (!linked(g) && !settings(g)) add_line(g, g->go_new ? GS(MSG_INSTALL_ONLY_THIS_SYSTEM_IS) : GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR));
 }
 
 /* ---- the work ------------------------------------------------------------------------------- */
@@ -970,6 +979,7 @@ static void offer_wipe(struct Gui *g)
 {
     char data[AB_PATHLEN], dir[AB_PATHLEN];
     LONG k;
+    if (!g->have) return;                                /* nothing to wipe */
     data_dir(g, data);
     k = un_find(data, dir, sizeof(dir));
     if (k == UN_PLAN || k == UN_UNDOING) return;
@@ -991,8 +1001,9 @@ static void new_machine(struct Gui *g)
     if (!m) return;
     mc_init(m);
     target[0] = 0;
-    ab_strlcpy(m->master, g->m.master, sizeof(m->master));
+    ab_strlcpy(m->master, linked(g) ? g->m.master : g->from, sizeof(m->master));
     if (form(g, m, target, sizeof(target))) {
+        ab_strlcpy(g->from, m->master, sizeof(g->from));
         busy(g, TRUE, GS(MSG_LOOKING_AT_THE_PARTITION));
         if (!plat_exists(target)) { rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_FIND), target); ok = FALSE; }
         else ok = ss_empty(target, &g->rep);
@@ -1189,6 +1200,7 @@ int gui_run(const char *sys)
 
     while (!g->quit) {
         struct IntuiMessage *m;
+        if (g->go_new) { g->go_new = FALSE; if (clock_ok(g)) new_machine(g); continue; }
         WaitPort(g->win->UserPort);
         while (!g->quit && (m = GT_GetIMsg(g->win->UserPort)) != NULL) {
             ULONG cls = m->Class;

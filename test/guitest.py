@@ -232,5 +232,13 @@ out = gui(y, gad(NEW), 'set 200 ' + t1, 'set 201 T1', gad(207), gad(DONE), 'expe
 gui(y, gad(NEW), 'set 200 ' + t2, 'set 201 T2', gad(207), gad(DONE), 'expect is ready', 'gad OK', 'gad Wipe them', 'expect This machine', shot('wiped'), gad(208), 'expect are wiped')
 assert not os.path.exists(y + '/S/SetupSync') and get(y + '/C/x') == 'x' and not os.path.exists(reg) and 'Name=T2' in get(t2 + '/S/SetupSync/Machine') and os.path.exists(new + '/Machines/T2.txt')
 gui(y, 'expect This machine', 'set 201 Y', 'set 203 ' + new, gad(207), 'expect settings are saved', gad(CHECK), 'expect 0 to publish, 0 to fetch'); gui(y, gad(UPDATE), 'expect at revision 1'); put(y + '/C/new', 'n'); gui(y, gad(PUBLISH), gad(DONE), 'expect Published revision 2')      # the same name again
-print('ok   small screens, other system, wipe')
+# Install only: machines from a system that is not set up, and nothing is left on it
+q = W + '/tool'; put(q + '/C/x', 'x'); t3, t4 = W + '/t3', W + '/t4'; os.makedirs(t3); os.makedirs(t4); ONLY = 210
+out = gui(q, 'expect This machine', shot('only'), 'set 203 ' + new, gad(ONLY), 'expect A new machine', shot('only_new'), 'set 200 ' + t3, 'set 201 T3', gad(207), 'gad Catch up all', gad(DONE), 'expect is ready', 'gad OK',
+          gad(NEW), 'expect A new machine', 'set 200 ' + t4, 'set 201 T4', gad(207), 'gad Ground only', gad(DONE), 'expect is ready', 'gad OK', shot('only_main'))
+assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, NEW} and 'Wipe' not in out and not os.path.exists(q + '/S'), out
+assert get(t3 + '/C/new') == 'n' and not get(t4 + '/C/new') and get(t4 + '/C/x') == 'x' and 'Name=T4' in get(t4 + '/S/SetupSync/Machine') and new in get(t4 + '/S/SetupSync/Machine')
+out = gui(q, gad(ONLY), 'expect A new machine', gad(208)); assert NEW not in grey(out) and not os.path.exists(q + '/S'), out
+assert 'Install only' not in gui(y, gad(SETTINGS), 'dump', gad(208))
+print('ok   small screens, other system, wipe, install only')
 shutil.rmtree(W)

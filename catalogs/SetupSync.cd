@@ -1322,3 +1322,9 @@ Cannot delete all of %s
 ;
 MSG_THE_SETTINGS_ARE_WIPED
 The SetupSync settings of %s are wiped.
+;
+MSG_INSTALL_ONLY
+Install only
+;
+MSG_INSTALL_ONLY_THIS_SYSTEM_IS
+Install only: this system is not set up and nothing is saved on it. New machine installs others from a master.
