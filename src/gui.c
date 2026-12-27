@@ -964,6 +964,25 @@ static void roll_back(struct Gui *g)
     g->target = 0;
 }
 
+/* After a new machine: this system may only be there to make machines, the next one
+ * from another master.  Not while an update waits to be finished: that needs the data. */
+static void offer_wipe(struct Gui *g)
+{
+    char data[AB_PATHLEN], dir[AB_PATHLEN];
+    LONG k;
+    data_dir(g, data);
+    k = un_find(data, dir, sizeof(dir));
+    if (k == UN_PLAN || k == UN_UNDOING) return;
+    if (!ui_ask(g->win, GS(MSG_WIPE_THE_SETTINGS_OF), g->sys, GS(MSG_WIPE_KEEP))) return;
+    if (!ss_wipe(data, &g->m)) {
+        rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_WIPE), data);
+        load_system(g);
+        return;
+    }
+    rep_msg(&g->rep, RL_INFO, GS(MSG_THE_SETTINGS_ARE_WIPED), g->sys);
+    begin(g);
+}
+
 static void new_machine(struct Gui *g)
 {
     Machine *m = (Machine *)mem_alloc(sizeof(Machine));
@@ -988,7 +1007,7 @@ static void new_machine(struct Gui *g)
                 all = ui_ask(g->win, GS(MSG_THE_MASTER_IS_AT_REVISION_CATCH), n, GS(MSG_CATCH_UP_ALL_GROUND_ONLY_CANCEL));
                 if (!all) { rep_msg(&g->rep, RL_INFO, GS(MSG_CALLED_OFF_NOTHING_WAS_CHANGED)); mem_free(m); return; }
             }
-            if (ok) work(g, W_DEPLOY, target, m, id[0] != 0, all == 1);
+            if (ok && work(g, W_DEPLOY, target, m, id[0] != 0, all == 1)) offer_wipe(g);
         }
         if (!ok) finished(g, FALSE);
     }

@@ -1310,3 +1310,15 @@ DATES must be ORIGINAL or TODAY
 ;
 MSG_THE_MASTER_IS_EMPTY_GROUND
 The master is empty. Is this the template? Then press Ground...: it copies this installation there as revision 1. If it is another machine: do that on the template first, then start SetupSync here again.
+;
+MSG_WIPE_THE_SETTINGS_OF
+The new machine is ready.\n\nWipe the SetupSync settings of the system you work from,\n%s?\nDo this if it is only used to install other machines.\n\nIt forgets its name, its master, what it never touches or ignores,\nand its updates cannot be undone any more. The installed software\nand the new machine are not changed.\n\nKeep them if this system is the template or is kept in sync itself.
+;
+MSG_WIPE_KEEP
+Wipe them|Keep them
+;
+MSG_CANNOT_WIPE
+Cannot delete all of %s
+;
+MSG_THE_SETTINGS_ARE_WIPED
+The SetupSync settings of %s are wiped.

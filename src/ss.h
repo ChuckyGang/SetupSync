@@ -205,6 +205,7 @@ BOOL  ms_check(const char *master, const char *cat, ULONG only, Report *rep, ULO
 LONG  ms_os(const char *master);
 BOOL  ms_setos(const char *master, LONG os);
 /* Note this machine on the master; FALSE = the name is another machine's. */
+void  ms_forget(const char *master, const Machine *m);   /* its name is free again */
 BOOL  ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write);
 void  ms_history(const char *master, Report *rep);
 typedef BOOL (*RevFn)(void *ud, LONG rev, const char *date, const char *machine, const char *comment);
@@ -230,6 +231,7 @@ BOOL  st_install(const char *data, const char *base, const char *local, const ch
 void  st_textof(const char *base, char *buf, ULONG size);     /* NNNNNN.base -> NNNNNN.text */
 BOOL  ss_copyfile(const char *from, const char *to);
 void  ss_rmtree(const char *dir);              /* only for our own data */
+BOOL  ss_wipe(const char *data, const Machine *m);   /* the settings and all that is known of a system */
 BOOL  ss_revof(const char *cat, ULONG *rev, char *id);     /* id: ms_id() of its master, may be NULL */
 
 /* ---- sync.c -------------------------------------------------------------- */

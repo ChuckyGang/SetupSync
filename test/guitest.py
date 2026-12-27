@@ -226,5 +226,11 @@ cli('SETUP', 'SYS=' + a, 'DESCRIPTION=' + 'long words ' * 7); gui(a, shot('long_
 new = W + '/nas/new'; os.makedirs(new); y = W + '/ym'; put(y + '/C/x', 'x'); put(y + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + y, 'MACHINE=Y', 'MASTER=' + new)
 out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, y), gad(DONE)); assert 'Machine: Y' in out and grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER, SYSTEM}, out      # and back from there
 out = gui(y, gad(STARTER), 'gad Go on', gad(DONE), 'expect The ground install is on the master', 'gad OK'); assert grey(out) == {STOP, STARTER}, out; assert grey(gui(y)) == {STOP, STARTER}
-print('ok   small screens, other system')
+# after a new machine: the settings of the system it was made from stay, or go with all that is known
+t1, t2 = W + '/t1', W + '/t2'; os.makedirs(t1); os.makedirs(t2); had = get(y + '/S/SetupSync/Machine'); reg = new + '/Machines/Y.txt'; assert os.path.exists(reg)
+out = gui(y, gad(NEW), 'set 200 ' + t1, 'set 201 T1', gad(207), gad(DONE), 'expect is ready', 'gad OK', 'expect Wipe the SetupSync settings', shot('wipe'), 'gad Keep them'); assert get(y + '/S/SetupSync/Machine') == had and 'Machine: Y' in out, out
+gui(y, gad(NEW), 'set 200 ' + t2, 'set 201 T2', gad(207), gad(DONE), 'expect is ready', 'gad OK', 'gad Wipe them', 'expect This machine', shot('wiped'), gad(208), 'expect are wiped')
+assert not os.path.exists(y + '/S/SetupSync') and get(y + '/C/x') == 'x' and not os.path.exists(reg) and 'Name=T2' in get(t2 + '/S/SetupSync/Machine') and os.path.exists(new + '/Machines/T2.txt')
+gui(y, 'expect This machine', 'set 201 Y', 'set 203 ' + new, gad(207), 'expect settings are saved', gad(CHECK), 'expect 0 to publish, 0 to fetch'); gui(y, gad(UPDATE), 'expect at revision 1'); put(y + '/C/new', 'n'); gui(y, gad(PUBLISH), gad(DONE), 'expect Published revision 2')      # the same name again
+print('ok   small screens, other system, wipe')
 shutil.rmtree(W)

@@ -64,6 +64,22 @@ void ss_rmtree(const char *dir)
     plat_delete(dir);
 }
 
+/* The settings go first, their old copy before them (mc_load takes it when the
+ * other is gone): stopped halfway, the system is either set up or it is not. */
+BOOL ss_wipe(const char *data, const Machine *m)
+{
+    static const char *const name[] = { "Machine.new", "Machine.old", "Machine" };
+    char p[AB_PATHLEN];
+    ULONG i;
+    for (i = 0; i < 3; i++) {
+        ab_join(p, sizeof(p), data, name[i]);
+        if (plat_exists(p) && !plat_delete(p)) return FALSE;
+    }
+    ms_forget(m->master, m);
+    ss_rmtree(data);
+    return !plat_exists(data);
+}
+
 typedef struct { LONG text, base, local, lowbase, lowlocal; } Nums;
 static BOOL nums_fn(void *ud, const PInfo *pi)
 {

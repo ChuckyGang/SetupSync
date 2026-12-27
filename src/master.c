@@ -288,6 +288,16 @@ BOOL ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write)
     return TRUE;
 }
 
+void ms_forget(const char *master, const Machine *m)
+{
+    char path[AB_PATHLEN], text[400], v[24];
+    if (!master[0] || !m->name[0] || !m->id[0]) return;
+    sub(master, "Machines", m->name, path, sizeof(path));
+    if (!plat_exists(path) || small_read(path, text, sizeof(text)) <= 0) return;
+    value(text, "Id", v, sizeof(v));
+    if (!ab_stricmp(v, m->id)) plat_delete(path);
+}
+
 BOOL ms_each(const char *master, RevFn fn, void *ud, Report *rep)
 {
     LONG cur = ms_current(master, rep), r;
