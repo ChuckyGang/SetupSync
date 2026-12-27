@@ -3,7 +3,7 @@
  *
  *   what is known about this machine and the master
  *   Check  Publish...  Update...  Roll back...  Settings...
- *   Create diff...  New machine  Ground...  Master...  System...
+ *   Create ignore  New machine  Ground...  Master...  System...
  *   History  About  Stop
  *   log, status line
  *
@@ -687,7 +687,7 @@ static BOOL settled(struct Gui *g)
     return ok && k != UN_UNDOING;                        /* after an undo: look again first */
 }
 
-/* ---- Create diff ----------------------------------------------------------------------- */
+/* ---- Create ignore ----------------------------------------------------------------------- */
 static BOOL nothing(void *ud, const Diff *d) { (void)ud; (void)d; return TRUE; }
 static BOOL diff_collect(void *ud, const Diff *d)
 {

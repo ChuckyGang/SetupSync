@@ -48,11 +48,11 @@ void    rv_totals(Review *r, RvTotals *t);
  * what "Never touch" adds; *never is set then. */
 /* What the master holds: ticked = in it.  Then only All, None and the ticks. */
 void    rv_plain(Review *r, const char *legend);
-/* For Create diff: as rv_plain(), and new startup lines have a tick each.  Before rv_lines(). */
+/* For Create ignore: as rv_plain(), and new startup lines have a tick each.  Before rv_lines(). */
 void    rv_diff(Review *r);
 BOOL    rv_lineon(void *review, LONG i, LONG k);     /* a LineSel */
 BOOL    rv_run(Review *r, const TreeEnv *e, const char *title, const char *go, char *comment, ULONG size,
                Machine *m, BOOL *never);
-LONG    rv_wholes(void *review, const char **to, LONG max);      /* after rv_run(), Create diff: the whole drawers; -1 = too many.  They live as long as the review */
+LONG    rv_wholes(void *review, const char **to, LONG max);      /* after rv_run(), Create ignore: the whole drawers; -1 = too many.  They live as long as the review */
 LONG    rv_choose(void *review, const char *path);   /* for Pick.choose */
 #endif

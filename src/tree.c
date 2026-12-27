@@ -40,7 +40,7 @@
 #define TN_SELF    0x04           /* review: a change itself, not only the way to one */
 #define TN_ON      0x08
 #define TN_DELETE  0x10
-#define TN_WHOLE   0x40           /* Create diff: all in this drawer, now and later */
+#define TN_WHOLE   0x40           /* Create ignore: all in this drawer, now and later */
 #define TN_NEVER   0x20           /* review: just added to "Never touch"   */
 
 typedef struct TNode {
@@ -263,9 +263,9 @@ static void tree_free(Tree *t)
 #define ST_PART 2
 #define ST_BOTH 3                 /* the question mark                     */
 #define ST_NONE 4                 /* no box                                */
-#define ST_PLUS 5                 /* Create diff: only what is ticked in it */
+#define ST_PLUS 5                 /* Create ignore: only what is ticked in it */
 
-/* a drawer of the disk in the list of Create diff */
+/* a drawer of the disk in the list of Create ignore */
 static BOOL diffdir(const Tree *t, const TNode *n) { return t->mode == TM_REVIEW && t->diff && isdir(n) && !n->id; }
 static BOOL in_whole(const TNode *n) { for (; n; n = n->parent) if (n->flags & TN_WHOLE) return TRUE; return FALSE; }
 

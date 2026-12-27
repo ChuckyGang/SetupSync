@@ -849,7 +849,7 @@ BOOL tx_blocks(void)
     return any && !nomem;
 }
 
-/* ---- Create diff ------------------------------------------------------------------------ */
+/* ---- Create ignore ------------------------------------------------------------------------ */
 BOOL tx_onmaster(const char *path)
 {
     LONG i;

@@ -179,7 +179,7 @@ e = W + '/plus'; os.makedirs(e); gui(a, gad(NEW), 'set 200 ' + e, 'set 201 E', g
 box = ['wclick 34 32']; out = gui(e, gad(DIFF), shot('plus'), box, shot('plus_off'), box, shot('plus_all'), key(DOWN, 1), key(SPACE), shot('plus_less'), gad(CANCEL))
 gui(e, gad(DIFF), box, box, gad(DONE), 'gad Ignore them', 'expect This machine ignores'); k = {r['path']: r['flags'] for r in ssformat.catalog(e + '/S/SetupSync/Kits/Ignore pack.cat')[1]}
 assert k['C'] == 0 and k['C/Dir'] == 0 and k['S'] == 4 and k['New2'] == 0, k
-print('ok   create diff')
+print('ok   create ignore')
 
 # roll back: the machine that installed and published it, and one that fetched it; then all
 put(d + '/Graphics/ADPro/ADPro', 'adpro'); put(d + '/Libs/dctv.library', 'dctv'); put(d + '/S/Startup-Sequence', get(d + '/S/Startup-Sequence') + 'Assign ADPRO: x\n', 1700080000)

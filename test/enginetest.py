@@ -654,7 +654,7 @@ def sweep0(name, knob, args, check, more=None):
     print('      %s %s: %d points' % (knob, ' '.join(args[:-1]), total))
 def t_z_fail_publish(): sweep('zfp', 'SS_FAIL', ('PUBLISH', 'YES', 'MANYDELETES'), pub_check)
 
-# ---- Create diff ----
+# ---- Create ignore ----
 RTG = {'Libs/Picasso96/card.library': 'card', 'Libs/Picasso96API.library': 'p96', 'Devs/Monitors/uaegfx': 'mon', 'Prefs/Env-Archive/Picasso96/x': 'env', 'P96/Prefs': 'pp', 'P96/Deep/er': 'd',
        'S/Network-Startup': 'net', 'C/ping': 'ping', 'S/IPF/rules': 'fw'}
 def kit_env(name):
@@ -701,7 +701,7 @@ def t_ignore_list():
     e = Env('igold'); e.first(); put(e.a + '/C/z', 'z'); assert 'ground install' in e.run('IGNORE', 'YES', ok=(10,))
 
 def t_ignore():
-    """Create diff: only this machine knows; run again it adds; what is unticked is for everybody."""
+    """Create ignore: only this machine knows; run again it adds; what is unticked is for everybody."""
     e = kit_env('ignore'); kit_soft(e.r); had = {d: sorted(f) for d, ds, f in os.walk(e.master)}
     assert 'P96/Prefs' in e.run('DIFF', m=e.r) and not os.path.exists(e.r + '/S/SetupSync/Kits')
     out = e.run('IGNORE', 'YES', 'SKIP=C', m=e.r); assert 'Nothing was copied' in out, out

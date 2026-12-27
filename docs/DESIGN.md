@@ -237,14 +237,14 @@ Never list); those are marked for new machines only. Nothing stays out but
 * What is here exactly as in the ground install is never offered as new.
 * Protection bits for group and other are not compared: some filesystems drop them.
 
-## 5e. Create diff: what a machine ignores
+## 5e. Create ignore: what a machine ignores
 
 The plan: the template is published, somebody installs it and then whatever is
 needed to get that machine running, and starts the program again. It finds what is
 different, and that is what this machine shall ignore. Nobody has to know which
 files that are.
 
-**Create diff...** (`DIFF` in the Shell only shows it) finds everything here that is
+**Create ignore** (`DIFF` in the Shell only shows it) finds everything here that is
 new or different from the master, the ground install's starter files included, also
 in groups that are not synced (`ss_kit_found()`), and single new startup lines. Files
 deleted here are not found. All of it is ticked; what is unticked is left as it is

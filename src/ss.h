@@ -95,10 +95,10 @@ BOOL  mc_save(Machine *m, const char *data);
 void  ss_rules(const Machine *m, BOOL all);
 void  ss_rules_ground(void);       /* all files go along: Never counts as not synced */
 BOOL  ss_rules_all(void);
-void  ss_rules_kit(void);          /* Create diff: what is ignored counts as not synced */
+void  ss_rules_kit(void);          /* Create ignore: what is ignored counts as not synced */
 /* The lists of what this machine ignores: the ignore pack, and what V0.2 left as
  * "install packs".  What is in one is never synced. */
-#define SS_IGNORED "Ignore pack"   /* the list Create diff writes      */
+#define SS_IGNORED "Ignore pack"   /* the list Create ignore writes      */
 #define SS_KITDIR "Kits"           /* in S/SetupSync                   */
 #define KIT_LEN  27                /* a name with .cat has 30 characters  */
 #define MAXKITS  32
@@ -252,7 +252,7 @@ typedef struct {
     void  *ud;
     LONG  (*line)(void *ud, LONG i);           /* the same for change i of a startup file; -2 = never again, -3 = block my lines */
     BOOL  starters;                            /* new "ask" files go as starter files only */
-    const char *whole[MAXPICK]; LONG nwhole;   /* Create diff: these drawers with ALL that is in them, now and later */
+    const char *whole[MAXPICK]; LONG nwhole;   /* Create ignore: these drawers with ALL that is in them, now and later */
     BOOL   back;                  /* rolling back: settings and what was changed since too */
 } Pick;
 
@@ -316,7 +316,7 @@ BOOL  ss_block(Sync *s);
  * year before this program was made (no battery: 1978). */
 BOOL  ss_clock(char *text);
 
-/* ---- Create diff (sync.c) ----------------------------------------------- */
+/* ---- Create ignore (sync.c) ----------------------------------------------- */
 /* Is it something only this machine has?  0 = no, 1 = yes, 2 = perhaps: the
  * master has another one.  After a walk (which shows the startup files). */
 LONG  ss_own_found(const Diff *d);
@@ -346,7 +346,7 @@ LONG  tx_how(const Pick *p, LONG i);           /* 0 = nothing is done with it */
 BOOL  tx_commit(Sync *s, const Pick *p, const char *statefile, ULONG *n);
 const char *tx_out(LONG *i);
 BOOL  tx_write(const char *path, LONG i);
-/* For Create diff: only the changes sel (or p) says, down to single lines; they
+/* For Create ignore: only the changes sel (or p) says, down to single lines; they
  * get ;NOSYNC here with tx_commit() and tx_blocks(). */
 BOOL  tx_keep(const Pick *p, LineSel sel, void *ud);
 BOOL  tx_onmaster(const char *path);

@@ -372,7 +372,7 @@ MSG_FILES_OF_THE_SYSTEM_WERE
 Files of the system were changed: RESTART THE AMIGA before you go on
 ;
 MSG_IS_READY_ADD_IT_TO
-%s is ready. Make it bootable and start from it, then install there what it needs (graphics card, network, CPU libraries) and press Create diff: it finds what that was
+%s is ready. Make it bootable and start from it, then install there what it needs (graphics card, network, CPU libraries) and press Create ignore: it finds what that was
 ;
 MSG_FAILED_SEE_ABOVE_THEY_ARE_TRIED
 %ld failed, see above. They are tried again with the next Update
@@ -468,7 +468,7 @@ MSG_SETTINGS
 Settings...
 ;
 MSG_CREATE_DIFF
-Create diff...
+Create ignore
 ;
 MSG_NEW_MACHINE
 New machine
@@ -1002,7 +1002,7 @@ MSG_CANNOT_WRITE_IN
 Cannot write in %s
 ;
 MSG_CREATE_DIFF_NEEDS_THE_USUAL
-Create diff needs the usual place of S/SetupSync, not DATA=
+Create ignore needs the usual place of S/SetupSync, not DATA=
 ;
 MSG_TOO_MANY_PACKS_ON_THIS_MACHINE
 Too many packs on this machine
@@ -1017,7 +1017,7 @@ MSG_THIS_MACHINE_IGNORES_MORE_FILES
 This machine ignores %lu more files and drawers now, and the startup lines that were ticked. Nothing was copied to the master
 ;
 MSG_NOT_ALL_COULD_BE_SET_UP_CREATE
-Not all could be set up. Create the diff again: it shows what is left
+Not all could be set up. Press Create ignore again: it shows what is left
 ;
 ;----------------------------------------------------------------------
 ; messages, apply.c
@@ -1108,7 +1108,7 @@ MSG_WHAT_WAS_ADDED_TO_THE_IGNORE
 What was added to the ignore pack was taken back
 ;
 MSG_THE_IGNORE_PACK_WAS_TAKEN_BACK
-The ignore pack was taken back. Its files are not ignored any more: Create diff makes it again
+The ignore pack was taken back. Its files are not ignored any more: Create ignore makes it again
 ;
 MSG_THE_INSTALL_PACK_WAS_TAKEN_BACK
 The install pack %s was taken back on this machine

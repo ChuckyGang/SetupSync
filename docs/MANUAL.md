@@ -73,7 +73,7 @@ through the list with care the first time.
 
 1. Start the new machine and press **Check**: it should say 0 to publish, 0 to fetch.
 2. Install its graphics card software, sound, network and so on. Restart.
-3. Press **Create diff...** SetupSync finds everything that was installed since. In the list:
+3. Press **Create ignore**. SetupSync finds everything that was installed since. In the list:
    * a **tick** means it is taken, a drawer with all that is in it;
    * a **+** on a drawer means only what is ticked in it;
    * a **double click on the +** takes ALL files in that drawer, also later ones.
@@ -81,7 +81,7 @@ through the list with care the first time.
    is copied.
 5. Press **Check** again: 0 to publish.
 
-You can press **Create diff...** again whenever you have installed more of this kind.
+You can press **Create ignore** again whenever you have installed more of this kind.
 
 Another machine that needs the same drivers gets them from their own installer. Everything
 that is copied between machines goes through **Publish** and **Update**, in order, so that
