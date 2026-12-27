@@ -39,6 +39,12 @@ def grey(out): return {int(l.split('id=')[1].split()[0]) for l in out.split('\n'
 out = gui(a, shot('first'), 'expect This machine', gad(208), shot('main_first'), 'expect Press Settings'); assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT}, out
 gui(a, gad(208), gad(SETTINGS), 'expect This machine', gad(208), gad(PUBLISH), gad(SYSTEM), 'expect Press Settings')
 
+# the clock is in sight; one that is not set is told at the start and before something is written
+os.environ['AMIBACKUP_NOW'] = '1978-01-01 00:07'
+out = gui(a, 'expect The clock of this Amiga is not set', shot('clock'), 'gad OK', 'expect This machine', gad(208), shot('clock_main')); assert 'Clock: 1978-01-01 00:07 WRONG' in out, out
+os.environ['AMIBACKUP_NOW'] = '2027-03-04 05:06'; out = gui(a, 'expect This machine', gad(208)); assert 'Clock: 2027-03-04 05:06"' in out, out
+del os.environ['AMIBACKUP_NOW']
+
 # settings: the master is made, the box "CPU" off, a drawer never touched
 out = gui(a, shot('settings'), 'set 201 A', 'set 202 The first one', 'set 203 ' + W + '/nas/os', gad(224), gad(206),
           key(DOWN, 3), shot("never"), key(SPACE), gad(DONE), gad(207), 'expect There is no drawer', 'gad Make it', 'expect settings are saved', shot('main_saved'))
@@ -48,6 +54,11 @@ assert os.path.isdir(W + '/nas/os') and 'Machine: A - The first one' in out, out
 assert grey(out) == {STOP}, out
 print('ok   settings, buttons')
 gui(a, gad(CHECK), 'expect DONE', shot('done'), 'gad OK')
+
+os.environ['AMIBACKUP_NOW'] = '2025-12-31 23:59'
+for b_ in (PUBLISH, UPDATE, ROLL, DIFF, NEW, STARTER, MASTER): gui(a, 'gad OK', gad(b_), 'expect is not set', 'gad Cancel', 'expect SetupSync V')
+gui(a, 'gad OK', gad(CHECK), 'expect DONE'); gui(a, 'gad OK', gad(PUBLISH), 'gad Go on anyway', 'expect This is sent to the master', gad(CANCEL), 'expect Called off'); assert not os.path.exists(W + '/nas/os/Revs/r000001.cat')
+del os.environ['AMIBACKUP_NOW']; print('ok   the clock')
 
 # publish: C/List unticked, Startup files and "ask" files do not go by themselves
 out = gui(a, gad(PUBLISH), shot('publish'), 'expect This is sent to the master', key(DOWN, 5), key(SPACE), shot('publish_part'), 'set %d First "try"' % COMMENT, gad(DONE), 'expect You unticked 1.', shot('unticked'), 'gad Only this time', 'expect Published revision 1', shot('main_done'))
@@ -199,5 +210,6 @@ put(a + '/C/Dir', 'x' * 9, 1700010000); gui(a, gad(PUBLISH), shot('publish_640x2
 assert 'Machine: B' in gui(a, gad(SYSTEM), 'set %d %s' % (PATH, b), gad(DONE))
 z = W + '/fresh'; put(z + '/C/x', 'x'); out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'expect This machine', gad(208), shot('system_back')); assert 'Machine: A' in out and grey(out) == {STOP}, out      # not set up: back
 out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'set 201 Z', 'set 203 ' + W + '/nas/os', gad(207), 'expect settings are saved'); assert 'Machine: Z' in out and grey(out) == {STOP}, out
+cli('SETUP', 'SYS=' + a, 'DESCRIPTION=' + 'long words ' * 7); gui(a, shot('long_name'))
 print('ok   small screens, other system')
 shutil.rmtree(W)

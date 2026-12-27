@@ -50,14 +50,14 @@ struct Line { struct Node node; char text[1]; };
 struct Gui {
     TreeEnv        e;
     struct Window *win;
-    struct Gadget *glist, *g_info[NINFO], *g_btn[NBUTTONS], *g_log;
+    struct Gadget *glist, *g_info[NINFO], *g_btn[NBUTTONS], *g_log, *g_clock;
     struct List    lines;
     ULONG          nlines, pending, progcount;
     BOOL           attached, busy, stop, quit;
     UWORD          log_cols, status_y, bar_y, win_w, win_h;
     LONG           bar;                     /* percent, -1 = moving, -2 = empty */
     UWORD         *pen;
-    char           status[200], info[NINFO][200], sys[256];
+    char           status[200], info[NINFO][200], sys[256], clock[60];
     LONG           known;                   /* the master's revision when last seen, -1 = not yet */
     const char    *phase;                   /* what is going on, for the status line */
     ULONG          total_kb, total_n;       /* how much that is, 0 = not known */
@@ -247,6 +247,25 @@ static void poll(struct Gui *g)
     }
 }
 
+/* The clock is always in sight: every file and revision gets its date. */
+static void show_clock(struct Gui *g)
+{
+    char t[24], s[sizeof(g->clock)];
+    BOOL good = ss_clock(t);
+    snprintf(s, sizeof(s), GS(MSG_CLOCK), t, good ? "" : GS(MSG_CLOCK_WRONG));
+    if (!strcmp(s, g->clock)) return;
+    strcpy(g->clock, s);
+    if (g->win) tag_set(g->g_clock, g->win, GTTX_Text, (IPTR)g->clock);
+}
+
+/* Before something is written.  FALSE: the user sets the clock first. */
+static BOOL clock_ok(struct Gui *g)
+{
+    char t[24];
+    show_clock(g);
+    return ss_clock(t) || ui_ask(g->win, GS(MSG_THE_CLOCK_IS_NOT_SET), t, GS(MSG_GO_ON_ANYWAY_CANCEL)) == 1;
+}
+
 /* Collect the messages, in lines a requester can show. */
 static void note(struct Gui *g, const char *s)
 {
@@ -298,6 +317,7 @@ static void gr_progress(Report *r, const char *what, ULONG files, ABQ bytes)
         snprintf(s, sizeof(s), GS(MSG_FILES), gui->phase, (unsigned long)files, sz, ab_basename(what));
     } else snprintf(s, sizeof(s), "%s: %lu  %s", gui->phase, (unsigned long)files, ab_basename(what));
     set_status(gui, s);
+    show_clock(gui);
     poll(gui);
 }
 
@@ -365,8 +385,10 @@ static void show_info(struct Gui *g)
     } else ab_strlcpy(g->info[3], GS(MSG_REVISION_NEVER_SYNCED), sizeof(g->info[3]));
     k = un_find(data, a, sizeof(a));
     ab_strlcat(g->info[3], k == UN_PLAN ? GS(MSG_UPDATE_INTERRUPTED) : k == UN_UNDOING ? GS(MSG_UNDO_INTERRUPTED) : "", sizeof(g->info[3]));
+    { ULONG l = strlen(g->info[0]); while (l && textw(g, g->info[0]) > g->g_info[0]->Width) g->info[0][--l] = 0; }       /* not into the clock */
     for (i = 0; i < NINFO; i++) tag_set(g->g_info[i], g->win, GTTX_Text, (IPTR)g->info[i]);
     set_buttons(g);
+    show_clock(g);
 }
 
 static void load_system(struct Gui *g)
@@ -652,6 +674,7 @@ static void create_diff(struct Gui *g)
     LONG i;
     BOOL ok = FALSE, never, go = FALSE, called_off = FALSE;
     if (!linked(g)) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
+    if (!clock_ok(g)) return;
     if (!settled(g)) return;
     memset(&c, 0, sizeof(c));
     busy(g, TRUE, GS(MSG_LOOKING_WHAT_IS_DIFFERENT));
@@ -852,6 +875,7 @@ out:
 static void start(struct Gui *g, LONG what)
 {
     if (!linked(g) && !settings(g)) return;
+    if (what != W_CHECK && !clock_ok(g)) return;
     if (!settled(g)) return;
     if (what == W_STARTER) {
         LONG cur;
@@ -891,6 +915,7 @@ static void roll_back(struct Gui *g)
     const char *p = pick;
     LONG to = 0;
     if (!linked(g)) { add_line(g, GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR)); return; }
+    if (!clock_ok(g)) return;
     if (!settled(g)) return;
     v = (Revs *)mem_alloc(sizeof(Revs));
     if (!v) return;
@@ -1051,6 +1076,13 @@ static BOOL build_main(struct Gui *g)
     y = e->bor_t + pad;
     for (i = 0; i < NINFO; i++) {
         ng.ng_LeftEdge = x0; ng.ng_TopEdge = y; ng.ng_Width = iw - 2 * pad; ng.ng_Height = e->fh + 2;
+        if (!i) {                                        /* the clock, to the right of the first one */
+            UWORD cw = (UWORD)(textw(g, GS(MSG_CLOCK)) + textw(g, "0000-00-00 00:00") + textw(g, GS(MSG_CLOCK_WRONG)));
+            ng.ng_Width -= cw + pad;
+            ng.ng_LeftEdge += ng.ng_Width + pad; ng.ng_Width = cw;
+            prev = g->g_clock = mk(prev, &ng, TEXT_KIND, NULL, GID_INFO, 0, GTTX_Text, (IPTR)g->clock, 0, 0);
+            ng.ng_LeftEdge = x0; ng.ng_Width = iw - 3 * pad - cw;
+        }
         prev = g->g_info[i] = mk(prev, &ng, TEXT_KIND, NULL, GID_INFO, 0, GTTX_Text, (IPTR)g->info[i], 0, 0);
         y += e->fh + 2;
     }
@@ -1103,6 +1135,8 @@ int gui_run(const char *sys)
     if (!build_main(g)) { rc = 20; goto done; }
     draw_bar(g);
     set_status(g, GS(MSG_READY));
+    show_clock(g);
+    { char t[24]; if (!ss_clock(t)) ui_ask(g->win, GS(MSG_THE_CLOCK_IS_NOT_SET), t, GS(MSG_OK)); }
     begin(g);
 
     while (!g->quit) {
@@ -1113,6 +1147,7 @@ int gui_run(const char *sys)
             struct Gadget *gad = (struct Gadget *)m->IAddress;
             GT_ReplyIMsg(m);
             if (cls == IDCMP_CLOSEWINDOW) g->quit = TRUE;
+            else if (cls == IDCMP_INTUITICKS) show_clock(g);
             else if (cls == IDCMP_REFRESHWINDOW) { GT_BeginRefresh(g->win); draw_status(g); draw_bar(g); GT_EndRefresh(g->win, TRUE); }
             else if (cls == IDCMP_GADGETUP) switch (gad->GadgetID) {
                 case GID_CHECK:    start(g, W_CHECK); break;
@@ -1122,10 +1157,10 @@ int gui_run(const char *sys)
                 case GID_ROLL:     roll_back(g); break;
                 case GID_SETTINGS: settings(g); break;
                 case GID_SYSTEM:   choose_system(g); break;
-                case GID_NEW:      new_machine(g); break;
+                case GID_NEW:      if (clock_ok(g)) new_machine(g); break;
                 case GID_HISTORY:  history(g); break;
                 case GID_ABOUT:    about(g); break;
-                case GID_MASTER:   master(g); break;
+                case GID_MASTER:   if (clock_ok(g)) master(g); break;
                 case GID_DIFF:     create_diff(g); break;
             }
         }

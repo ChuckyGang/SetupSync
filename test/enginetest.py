@@ -732,6 +732,11 @@ def t_moved():
     os.mkdir(old); put(old + '/Machine', 'x'); assert 'SetupSync' not in e.run('DIFF', m=e.r).replace('SetupSync DIFF', ''); assert os.path.exists(old + '/Machine')     # both there: the old one is nothing
     n = e.root + '/full'; put(n + '/S/mine', 'x'); assert 'not empty (S/mine' in e.run('DEPLOY', 'YES', 'TO=' + n, 'MACHINE=F', m=e.r, ok=(10,))
 
+def t_clock():
+    """A clock that is not set is warned about, and nothing is stopped."""
+    e = Env('clock'); out = e.run('PUBLISH', 'YES', env={'AMIBACKUP_NOW': '1978-01-01 00:07'}, ok=(5,)); assert 'not set, it says 1978-01-01 00:07' in out and 'Published' in out, out
+    assert 'not set' not in e.run('STATUS')
+
 def t_undo_says():
     """Undo says where it goes back to, and never takes a whole new machine away."""
     e = kit_env('usays'); n = ground_dep(e, 'n'); before = snap(n); out = e.run('UNDO', m=n, ok=(10,)); assert 'whole installation' in out; same(snap(n), before)

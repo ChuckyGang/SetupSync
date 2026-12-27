@@ -1280,3 +1280,18 @@ MSG_BOTH_ONE
 ;
 MSG_GO_ON_DOTS
 Go on...
+;
+MSG_CLOCK
+Clock: %s%s
+;
+MSG_CLOCK_WRONG
+ WRONG
+;
+MSG_THE_CLOCK_IS_NOT_SET
+The clock of this Amiga is not set: it says %s.\n\nSetupSync needs a clock that is right. Files and\nrevisions get its date, and it sees by the date that\na file was changed: with a wrong one, changes can\nbe missed.\n\nSet it with SYS:Prefs/Time and press Save there.
+;
+MSG_GO_ON_ANYWAY_CANCEL
+Go on anyway|Cancel
+;
+MSG_THE_CLOCK_IS_NOT_SET_SHELL
+The clock of this Amiga is not set, it says %s: files and revisions get wrong dates, and changes can be missed. Set it with SYS:Prefs/Time

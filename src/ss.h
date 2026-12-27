@@ -307,6 +307,10 @@ BOOL  ss_picked(const char *const *list, LONG n, const char *path);
 /* After ss_publish(): put ;NOSYNC around the lines that were blocked in the list. */
 BOOL  ss_block(Sync *s);
 
+/* The clock as "YYYY-MM-DD HH:MM", in 24 characters.  FALSE: it is not set, it says a
+ * year before this program was made (no battery: 1978). */
+BOOL  ss_clock(char *text);
+
 /* ---- Create diff (sync.c) ----------------------------------------------- */
 /* Is it something only this machine has?  0 = no, 1 = yes, 2 = perhaps: the
  * master has another one.  After a walk (which shows the startup files). */

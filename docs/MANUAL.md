@@ -14,7 +14,10 @@ Only the system partition (`SYS:`) is synced. Programs on `Work:` or other parti
 * A drawer that all machines can reach, for example on a NAS. Mount it first (SMB or
   similar), so that a path such as `NAS:SetupSync/OS31` works.
 * One master drawer **for each AmigaOS version**.
-* The machines' clocks should be right.
+* **The clock must be right** on every machine. Files and revisions get its date, and
+  SetupSync sees by the date that a file was changed. The window shows the clock at the top
+  right, and warns when it says a year before 2026. Without a working clock battery an Amiga
+  starts in 1978: set the time with `SYS:Prefs/Time` before you start SetupSync.
 
 Copy `SetupSync` and `SetupSync.info` to the system partition and start it from its icon.
 Its own files are in `SYS:S/SetupSync`.

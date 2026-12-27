@@ -350,8 +350,10 @@ static LONG run(SIPTR *a, Report *rep)
     ScanStats st;
     LONG rc = RETURN_ERROR, failed = 0, view;
     BOOL catchup = FALSE, deploy = a[A_DEPLOY] != 0;
+    char clock[24];
     const char *c = (const char *)a[A_CONFLICT];
 
+    if (!ss_clock(clock)) rep_msg(rep, RL_WARN, GS(MSG_THE_CLOCK_IS_NOT_SET_SHELL), clock);
     if (a[A_DEPLOY] && !a[A_TO]) { rep_msg(rep, RL_ERROR, GS(MSG_DEPLOY_NEEDS_TO_PARTITION)); return rc; }
     sys = a[A_DEPLOY] ? (char *)a[A_TO] : a[A_SYS] ? (char *)a[A_SYS] : SS_DEFAULT_SYS;
     if (!*sys) { rep_msg(rep, RL_ERROR, GS(MSG_SYS_IS_NEEDED)); return rc; }

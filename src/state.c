@@ -152,3 +152,12 @@ BOOL st_install(const char *data, const char *base, const char *local, const cha
     if (!ok && !base) rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_REMOVE_THE_OLD_STATE_IN), dir);
     return ok || base != NULL;
 }
+
+BOOL ss_clock(char *text)
+{
+    ABDate now;
+    plat_now(&now);
+    ab_datestr(&now, text, 24);
+    text[16] = 0;                                        /* no seconds */
+    return strtoul(text, NULL, 10) >= CLK_MINYEAR;
+}

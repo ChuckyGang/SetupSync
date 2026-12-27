@@ -82,7 +82,10 @@ Three lists are compared: **base**, **this machine** and **master**.
 * A file that cannot be read is reported and left alone. A drawer that cannot be
   read stops everything. Neither ever counts as deleted.
 * The clock never decides who wins. Dates are only compared with what the same
-  machine recorded earlier, so a dead clock battery does no harm. Revisions
+  machine recorded earlier, so a dead clock battery overwrites nothing. A change is
+  missed only if a file has the same size and the same date as before, which a clock that
+  starts at 1978 each time makes possible: the window shows the clock, and a year before
+  2026 is warned about. Revisions
   are ordered by number, not by date.
 * All lists are sorted the same way and read side by side, so none has to fit
   in memory.
