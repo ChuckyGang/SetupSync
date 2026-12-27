@@ -372,7 +372,7 @@ MSG_FILES_OF_THE_SYSTEM_WERE
 Files of the system were changed: RESTART THE AMIGA before you go on
 ;
 MSG_IS_READY_ADD_IT_TO
-%s is ready. Add it to MultiBootSwitch.cfg (or make it bootable), then install there what it needs (graphics card, network, CPU libraries) and press Create diff: it finds what that was
+%s is ready. Make it bootable and start from it, then install there what it needs (graphics card, network, CPU libraries) and press Create diff: it finds what that was
 ;
 MSG_FAILED_SEE_ABOVE_THEY_ARE_TRIED
 %ld failed, see above. They are tried again with the next Update
@@ -839,7 +839,7 @@ MSG_THE_GROUND_INSTALL_IS_THERE_THE
 The ground install is there, the changes since are not. SetupSync UPDATE SYS=%s fetches them
 ;
 MSG_IS_READY_ADD_IT_TO_2
-%s is ready. Add it to MultiBootSwitch.cfg (or make it bootable), then install\nwhat only this machine needs: graphics card, network, CPU libraries.\n
+%s is ready. Make it bootable and start from it, then install\nwhat only this machine needs: graphics card, network, CPU libraries.\n
 ;
 MSG_SETUPSYNC_BAD_ARGUMENTS_TRY
 SetupSync: bad arguments, try SetupSync ?\n

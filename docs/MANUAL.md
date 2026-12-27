@@ -63,7 +63,7 @@ opens at the start. New machine opens, and nothing is saved on the system you wo
    be wiped. **Keep them** on the template and on any machine that is kept in sync. **Wipe
    them** if that system is only used to install others: it forgets its name, master, ignored
    files and undo, and Settings opens empty for the next job. Software is not touched.
-5. Make the partition bootable (or add it to your boot menu) and start from it.
+5. Make the partition bootable and start from it.
 
 An Amiga that is installed already can join as well: start SetupSync there, enter a
 name and the same master, then **Update...** It must have the same AmigaOS version. Look
