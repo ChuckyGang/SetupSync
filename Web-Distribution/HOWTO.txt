@@ -1,0 +1,146 @@
+SETUPSYNC DISK PACKAGES, STEP BY STEP
+
+A disk package is a whole Amiga disk that others install from your
+web server, and later keep up to date. README.md explains more.
+
+Do THE WEB SERVER first, once. It is at the end of this text.
+
+
+MAKE A NEW DISK PACKAGE
+
+On the Amiga, with the disk you want to give away
+
+ 1. Make a new, empty drawer on the share, for example
+    Share:SetupSync/MyDisk. Every package has its own.
+ 2. Start SetupSync. In Settings, choose that drawer as Master.
+ 3. Untick the groups whose changes the users shall get later.
+    Leave "Whole startup files" ticked. Press Save.
+ 4. Press Ground... The whole disk is copied to the master.
+
+On this computer
+
+ 5. Project > New... Choose a name for the settings file.
+ 6. Fill in the name, the master from step 1 as this computer sees
+    it, and a new directory to make the package in.
+ 7. Fill in the web address and the upload directory, both without
+    a secret name. Press New secret name, then Save.
+ 8. Look through the list, write what is new, and press
+    Publish release 1.
+ 9. Package > Archive for a new user... Save the archive.
+
+Then try it yourself before anybody else gets it, as under
+WHAT THE USER DOES.
+
+
+PUBLISH A CHANGE
+
+ 1. Amiga: change the disk, start SetupSync, press Publish...
+ 2. Here: open the project, or press Look again.
+ 3. Look through the list, write what is new, and press
+    Publish release.
+
+The users get it with Update... They need no new archive.
+A release cannot be taken back.
+
+
+ADD A USER
+
+ 1. On the web server, make a login. It asks for the password:
+
+    sudo htpasswd /etc/apache2/disks.users ann
+
+ 2. Send the user the archive, and the login beside it.
+
+
+WHAT THE USER DOES
+
+ 1. Unpack the archive and start the SetupSync in it.
+ 2. Press Deploy disk... (if Settings opens first: Deploy disk
+    package...)
+ 3. Install to: an empty partition.
+ 4. Disk package: the drawer inside the archive with a name that
+    ends with -Web.
+ 5. Press Go on... and enter the login.
+ 6. Make the partition bootable and start from it.
+ 7. Later: Update... fetches what is new.
+
+
+THE WEB SERVER
+
+Once, for all packages. This is for Apache on Debian or Ubuntu.
+Write your own names instead of these:
+
+    me                      your user on the server
+    www.example.com         the server
+    /var/www/html/disks     the directory for the packages
+
+ 1. On the server: the directory, and what is needed.
+
+    sudo apt install rsync apache2-utils
+    sudo mkdir -p /var/www/html/disks
+    sudo chown me /var/www/html/disks
+
+ 2. On this computer: an SSH key, so that uploading works without
+    a password. Skip the first line if you have a key already.
+
+    ssh-keygen -t ed25519
+    ssh-copy-id me@www.example.com
+    ssh me@www.example.com
+
+    The last line must log you in without asking for a password.
+
+ 3. On the server: the first user. -c makes a new, empty file, so
+    leave it out for all users after this one.
+
+    sudo htpasswd -c /etc/apache2/disks.users ann
+
+ 4. On the server: make the file
+
+    /etc/apache2/conf-available/disks.conf
+
+    with this in it. It is also in apache-example.conf:
+
+    <Directory /var/www/html/disks>
+        Options -Indexes
+    </Directory>
+
+    <DirectoryMatch "^/var/www/html/disks/[0-9a-f]{16,}">
+        AuthType Basic
+        AuthName "Disk package"
+        AuthUserFile /etc/apache2/disks.users
+        Require valid-user
+    </DirectoryMatch>
+
+ 5. On the server: turn it on. Go on to the last line only if the
+    second one says "Syntax OK".
+
+    sudo a2enconf disks
+    sudo apache2ctl configtest
+    sudo systemctl reload apache2
+
+ 6. In the project, the two places are then:
+
+    Web address   http://www.example.com/disks/
+    Upload        me@www.example.com:/var/www/html/disks
+
+    and New secret name adds the same name to both.
+
+ 7. After the first release, test the login on this computer, with
+    the whole web address of the project:
+
+    curl -I http://www.example.com/disks/SECRET-NAME/Package
+    curl -I -u ann http://www.example.com/disks/SECRET-NAME/Package
+
+    The first must say 401, the second 200. If it says 301 or 302,
+    the server sends everybody to https. An Amiga cannot do that:
+    make an exception for this directory.
+
+Take a user out:
+
+    sudo htpasswd -D /etc/apache2/disks.users ann
+
+See who fetched something, and when. The name is the third word:
+
+    sudo grep /disks/ /var/log/apache2/access.log
+
+If the site has a log of its own, look in that one.

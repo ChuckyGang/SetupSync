@@ -18,6 +18,8 @@ try:
     try: publish.save(P, publish.change(t, dict(name='a/b'))); assert 0
     except package.Stop as e: assert '.new' not in str(e)
     assert open(P).read() == t2 and not os.path.exists(P + '.new'); publish.save(P, t)
+    # The example for Apache is the same in both places.
+    conf = [l.strip() for l in open(DIR + '/apache-example.conf') if l.strip() and l[0] != '#']; how = [l.strip() for l in open(DIR + '/HOWTO.txt') if l.strip()]; i = how.index(conf[0]); assert how[i:i + len(conf)] == conf
     # The icon starts the right thing, also with odd characters in the path.
     d = publish.shortcut(P); assert d == W + '/home/Desktop/Publish Test Disk.desktop' and os.access(d, os.X_OK)
     e = [l[5:] for l in open(d).read().splitlines() if l.startswith('Exec=')][0].replace('\\\\', '\\').replace('%%', '%'); assert subprocess.check_output(['sh', '-c', "printf '%s\\n' " + e], text=True).splitlines() == ['python3', DIR + '/publish.py', P], e
@@ -47,6 +49,11 @@ try:
         shutil.move(W + '/www', W + '/w'); open(W + '/www', 'w').close(); a.publish(); wait(); assert 'did not work' in a.state['text'] and 'ERROR' in a.text, a.text
         os.remove(W + '/www'); shutil.move(W + '/w', W + '/www'); a.run('upload'); wait(); assert 'release 3 is the newest' in a.text
         for x in ('check', 'list'): a.run(x); wait(); assert 'ERROR' not in a.text
+        for part in (None, 'THE WEB SERVER'):
+            a.help(part); w = [x for x in a.root.winfo_children() if x.winfo_class() == 'Toplevel'][0]; w.update(); t = [x for x in w.winfo_children() if x.winfo_class() == 'Text'][0]
+            assert (t.get('@0,0 linestart', '@0,0 lineend') == part) if part else 'STEP BY STEP' in t.get('1.0', '2.0'), t.get('@0,0 linestart', '@0,0 lineend'); assert t.tag_ranges('head')
+            if os.environ.get('SHOTS'): time.sleep(.3); w.update(); subprocess.run(['xwd', '-silent', '-id', w.wm_frame(), '-out', os.environ['SHOTS'] + '/help%d.xwd' % bool(part)])
+            w.destroy()
         # Settings, with an error first; then an archive.
         a.settings(); f = [x for x in a.root.winfo_children() if x.winfo_class() == 'Toplevel']; assert f; f[0].destroy()
         f = publish.Form(a, P); f.v['address'].set('https://x/'); f.save(); assert 'address must be' in said[-1]

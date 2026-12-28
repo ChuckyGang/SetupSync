@@ -18,6 +18,7 @@ together.
 |---|---|
 | `publish.py` | the window: see what is new, publish it |
 | `package.py` | does the work; everything can be done with it in a terminal too |
+| `HOWTO.txt` | the short version: every step, the web server included. Also under *Help* in the window |
 | `make_lha.py` | makes LhA archives, used by `package.py` |
 | `apache-example.conf` | for the web server: no listing, and a login |
 | `SetupSync`, `SetupSync.info` | the Amiga program, for the archive to a new user (only in the zip) |

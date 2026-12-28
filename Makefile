@@ -149,7 +149,7 @@ WEBDIR = obj/web/SetupSync-Web-Distribution
 web-distribution:
 	@rm -rf obj/web $(WEBZIP)
 	@mkdir -p $(WEBDIR)
-	@cp Web-Distribution/*.py Web-Distribution/README.md Web-Distribution/apache-example.conf LICENSE $(program) $(program).info $(WEBDIR)/
+	@cp Web-Distribution/*.py Web-Distribution/README.md Web-Distribution/HOWTO.txt Web-Distribution/apache-example.conf LICENSE $(program) $(program).info $(WEBDIR)/
 	@cd obj/web && zip -qrX $(abspath $(WEBZIP)) SetupSync-Web-Distribution
 	@echo "Created $(WEBZIP)"
 

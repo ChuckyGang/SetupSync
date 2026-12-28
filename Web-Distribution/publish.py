@@ -227,6 +227,10 @@ class App:
             self.m2.add_command(label=text, command=f)
         bar.add_cascade(label='Project', menu=self.m1)
         bar.add_cascade(label='Package', menu=self.m2)
+        help_ = tk.Menu(bar, tearoff=False)
+        help_.add_command(label='Step by step', command=self.help)
+        help_.add_command(label='The web server', command=lambda: self.help('THE WEB SERVER'))
+        bar.add_cascade(label='Help', menu=help_)
         r.config(menu=bar)
         box = ttk.Frame(r, padding=10)
         box.pack(fill='both', expand=True)
@@ -294,6 +298,31 @@ class App:
 
     def settings(self):
         Form(self, self.path)
+
+    def help(self, part=None):
+        try:
+            with open(os.path.join(HERE, 'HOWTO.txt'), encoding='utf-8') as f:
+                text = f.read()
+        except OSError as e:
+            messagebox.showerror('Help', str(e), parent=self.root)
+            return
+        w = tk.Toplevel(self.root)
+        w.title('Step by step')
+        t = tk.Text(w, width=76, height=36, wrap='word', font='TkFixedFont', padx=10, pady=8)
+        roll = ttk.Scrollbar(w, command=t.yview)
+        t.config(yscrollcommand=roll.set)
+        roll.pack(side='right', fill='y')
+        t.pack(side='left', fill='both', expand=True)
+        t.tag_config('head', font=('TkDefaultFont', 12, 'bold'))
+        for l in text.splitlines(True):
+            t.insert('end', l, 'head' if re.fullmatch('[A-Z][A-Z ,]+', l.strip()) else ())
+        if part:
+            t.yview('%d.0' % (text.split('\n').index(part) + 1))
+        # Commands can be copied from it, but nothing written in it.
+        t.bind('<Key>', lambda e: None if e.state & 4 or e.keysym in ('Up', 'Down', 'Prior', 'Next', 'Home', 'End') else 'break')
+        for x in ('<<Paste>>', '<<Cut>>', '<<PasteSelection>>'):
+            t.bind(x, lambda e: 'break')
+        t.focus_set()
 
     def icon(self):
         try:
