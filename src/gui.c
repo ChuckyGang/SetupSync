@@ -1131,6 +1131,7 @@ static void new_machine(struct Gui *g)
             char id[ID_LEN];
             LONG cur = ms_current(m->master, &g->rep), all = 2;
             ok = cur >= 0 && ms_id(m->master, id, &g->rep);
+            if (ok) mc_package(m);
             if (ok && id[0] && cur > 1 && !ms_package(m->master)) {
                 char n[24];
                 snprintf(n, sizeof(n), "%ld", (long)cur);
@@ -1166,6 +1167,7 @@ static void deploy_package(struct Gui *g)
             to_target(target);
             ok = web_refresh(m->master, TRUE, &g->rep) && ms_package_info(m->master, &pk, NULL) > 0 && ms_id(m->master, id, &g->rep);
             if (ok && web && !mc_setname(m, pk.name)) mc_setname(m, "Package");
+            if (ok) mc_package(m);
         }
         if (ok) rep_msg(&g->rep, RL_INFO, GS(MSG_RELEASE_OF_IS_INSTALLED), (long)ms_package(m->master), m->name, target);
         busy(g, FALSE, NULL);

@@ -242,6 +242,7 @@ static BOOL is_in(const char *w, const char *path)
 /* What the disk package this system came from says an update must not touch. */
 static char pk[PK_IGNORES][PK_PATH];
 static LONG npk;
+static BOOL from_pk;             /* this system only fetches: who made the package has answered */
 static void pk_add(const char *path) { ab_strlcpy(pk[npk++], path, PK_PATH); }
 static BOOL in_pk(const char *path)
 {
@@ -274,7 +275,7 @@ LONG ss_mode(const char *path)
         for (k = 0; ss_groups[i].paths[k]; k++)
             if (is_in(ss_groups[i].paths[k], path)) return (cur.share & (1UL << i)) ? MODE_SYNC : MODE_LOCAL;
     }
-    for (i = 0; ask[i]; i++) if (path[strlen(ask[i])] && is_in(ask[i], path)) return MODE_ASK;
+    for (i = 0; ask[i]; i++) if (path[strlen(ask[i])] && is_in(ask[i], path)) return from_pk ? MODE_SYNC : MODE_ASK;
     if (!(cur.share & (1UL << SS_GROUP_ICONS)) && pat_match("#?.info", path)) return MODE_ONCE;
     return MODE_SYNC;
 }
@@ -282,7 +283,7 @@ LONG ss_mode(const char *path)
 void ss_rules_package(const char *master)
 {
     npk = 0;
-    if (master[0]) ms_package_info(master, NULL, pk_add);
+    from_pk = master[0] && ms_package_info(master, NULL, pk_add) > 0;
 }
 
 void ss_rules(const Machine *m, BOOL all)
@@ -309,6 +310,12 @@ void mc_init(Machine *m)
 {
     memset(m, 0, sizeof(*m));
     m->share = 1UL << SS_GROUP_ICONS;                 /* icons are synced, settings are not */
+}
+
+void mc_package(Machine *m)
+{
+    PkInfo p;
+    if (ms_package_info(m->master, &p, NULL) > 0 && p.groups) m->share = p.share;
 }
 
 BOOL mc_noclock(const Machine *m)

@@ -129,7 +129,7 @@ try:
     assert 'Tools/conf  (holds something' in out and 'NetInterfaces/eth  (usually private' in out and 'hunter2' not in out and 'Prog.key' not in out, out
     out = tool('release', ask='n\n'); assert 'Nothing was made' in out and not has('build')
     tool('release', '--yes', '-m', 'First \xe5'); assert files('build', ('.setupsync',)) == files('www/x', ('-',)) and files('nas', ('-',)) == nas
-    p = get('www/x/Package').decode('latin-1').split('\n'); assert p[0] == 'SetupSync package 1' and p[1] == 'Name=Test Disk' and p[3:5] == ['Address=' + URL + 'x/', 'Ignore=Devs/NetInterfaces'] and p[5].startswith('Release=1 20') and p[5].endswith(' First \xe5') and p[6:] == ['End', ''], p
+    p = get('www/x/Package').decode('latin-1').split('\n'); assert p[0] == 'SetupSync package 1' and p[1] == 'Name=Test Disk' and p[3:6] == ['Address=' + URL + 'x/', 'Skip=', 'Ignore=Devs/NetInterfaces'] and p[6].startswith('Release=1 20') and p[6].endswith(' First \xe5') and p[7:] == ['End', ''], p
     everything = b''.join(files('www', ('-',)).values()); assert not [x for x in (b'KEYDATA', b'private words', b'hidden1', b'Secret', b'Prog.key', b'Own-Startup', W.encode()) if x in everything]
     assert len([x for x in os.listdir(W + '/build/Revs') if '-F.' in x]) == 2                              # split at 1 MB
     for r in cat(1).values():
@@ -173,7 +173,7 @@ try:
     webtest()
     # The package's ignore list: installed, never changed after that; a new disk still gets the newest one.
     shutil.copytree(W + '/t', W + '/t2'); shutil.rmtree(W + '/t2/S/SetupSync'); os.makedirs(W + '/nas2'); put('t2/Tools/conf', 'v1'); put('t2/Tools/two', 'two v1'); ss('t2', 'PUBLISH', 'GROUND', 'YES', master='nas2')
-    cfg('c8', master=W + '/nas2', build=W + '/b8', upload='', address='', ignore='\n Tools/conf', clock='ignore', name='Eight'); tool('release', '--yes', cfg='c8'); assert b'Clock=Ignore\nIgnore=Tools/conf\n' in get('b8/Package')
+    cfg('c8', master=W + '/nas2', build=W + '/b8', upload='', address='', ignore='\n Tools/conf', clock='ignore', name='Eight'); tool('release', '--yes', cfg='c8'); assert b'Clock=Ignore\nSkip=\nIgnore=Tools/conf\n' in get('b8/Package')
     def dep(m, ok=0):
         os.makedirs(W + '/' + m); p = subprocess.run([BIN, 'DEPLOY', 'YES', 'TO=' + W + '/' + m, 'MASTER=' + W + '/b8'], capture_output=True, env=dict(os.environ, AMIBACKUP_NOW='1978-01-01 00:07')); assert p.returncode == ok, p.stdout; return p.stdout.decode()
     out = dep('g1'); assert 'clock' not in out.lower() and b'Name=Eight\n' in get('g1/S/SetupSync/Machine'), out                # its own name, and nothing about 1978
@@ -186,6 +186,25 @@ try:
     ss('g1', 'UPDATE', 'YES', 'CONFLICT=MASTER', master='b8', ok=(0, 5)); assert get('g1/Tools/two') == b'two v2' and get('g1/Tools/conf') == b'v1'
     for v in ('IGNORE', 'ASK'): ss('g1', 'SETUP', 'CLOCK=' + v, master='b8'); assert ('Clock=' + v.capitalize()).encode() in get('g1/S/SetupSync/Machine')
     ss('g1', 'SETUP', 'CLOCK=no', master='b8', ok=(10,)); cfg('c9', clock='maybe'); tool('preview', ok=False, cfg='c9'); cfg('c9', ignore=''.join('\n p%d' % i for i in range(65))); tool('preview', ok=False, cfg='c9')
+
+    # What is skipped is the package's choice, then the user's.  All else comes, unasked: settings, CPU libraries, S.
+    os.makedirs(W + '/nas5'); FILES = ('Libs/68040.library', 'Devs/DOSDrivers/CD0', 'Prefs/Env-Archive/Sys/font.prefs', 'Prefs/Env-Archive/Other.prefs', 'S/script', 'WBStartup/tool', 'Devs/NetInterfaces/eth', 'C/Dir')
+    for f in FILES: put('t5/' + f, 'v1')
+    put('t5/S/User-Startup', 'one\n'); put('t5/S/Startup-Sequence', 'boot\n'); put('t5/Libs/version.library', b'version 45.1 (1.1.2005)'); ss('t5', 'PUBLISH', 'GROUND', 'YES', master='nas5')
+    for bad in ('Startup', 'Nothing'): cfg('c5', skip=bad); tool('preview', ok=False, cfg='c5')
+    cfg('c5', master=W + '/nas5', build=W + '/b5', upload='', address='', ignore='', skip='network, printer', name='Five'); out = tool('release', '--yes', cfg='c5'); assert b'Skip=Network Printer\n' in get('b5/Package') and 'itself' in out and 'CPU' in out, out
+    ss('t5', 'SETUP', 'SYNC=CPU|Drives|Look|Network|Screenmodes|RTG|AHI|Printer|Language', master='nas5')
+    def five(m, *a, ok=(0,)): p = subprocess.run([BIN, *a, ('TO=' if a[0] == 'DEPLOY' else 'SYS=') + W + '/' + m, 'MASTER=' + W + '/b5'], capture_output=True); assert p.returncode in ok, p.stdout + p.stderr; return p.stdout.decode('latin-1')
+    os.makedirs(W + '/h1'); os.makedirs(W + '/h2'); five('h1', 'DEPLOY', 'YES'); five('h2', 'DEPLOY', 'YES', 'NOSYNC=CPU'); mach = get('h1/S/SetupSync/Machine').decode(); assert sorted(x for x in mach.split('\n') if x.startswith('NoSync')) == ['NoSync=Network', 'NoSync=Printer', 'NoSync=Startup'], mach
+    put('h1/S/User-Startup', 'one\nmine\n')
+    for f in FILES: put('t5/' + f, 'v2 ' + f)
+    put('t5/S/User-Startup', 'one\ntwo\n'); put('t5/WBStartup/new', 'new'); ss('t5', 'PUBLISH', 'YES', 'ONLY=#?', master='nas5'); out = tool('release', '--yes', cfg='c5'); assert 'itself' not in out, out
+    put('h1/S/script', 'my own script')
+    out = five('h1', 'UPDATE', 'YES', ok=(0, 5)); assert 'conflict   S/script' in out and get('h1/S/script') == b'my own script', out
+    for f in FILES: assert f == 'S/script' or (get('h1/' + f) == b'v2 ' + f.encode()) == ('NetInterfaces' not in f), (f, out)
+    assert get('h1/S/User-Startup').split() == [b'one', b'two', b'mine'] or get('h1/S/User-Startup').split() == [b'one', b'mine', b'two'], get('h1/S/User-Startup'); assert get('h1/WBStartup/new') == b'new'
+    five('h2', 'UPDATE', 'YES'); assert get('h2/Libs/68040.library') == b'v1' and get('h2/S/script') == b'v2 S/script'
+    five('h2', 'SETUP', 'SYNC=CPU|Network'); five('h2', 'UPDATE', 'YES', 'CONFLICT=MASTER', ok=(0, 5)); assert get('h2/Libs/68040.library') == b'v2 Libs/68040.library' and b'v2' in get('h2/Devs/NetInterfaces/eth')
 
     # Back to an old revision costs no data; the master started over is just another release.
     tool('release', '1', '--yes', '--no-upload'); assert not [x for x in os.listdir(W + '/build/Revs') if x.startswith('r000003-F')] and not has('www/x/Revs/r000003.cat')

@@ -75,6 +75,7 @@ LONG  ss_mode(const char *path);
 
 typedef struct { const char *name, *about, *label; const char *const *paths; } Group;   /* label: in the window */
 extern const Group ss_groups[];   /* ends with name NULL */
+#define SS_GROUP_STARTUP 6
 #define SS_GROUP_ICONS 10
 #define MAXNEVER 200
 typedef struct {
@@ -90,6 +91,7 @@ typedef struct {
 #define CK_ASK     2
 void  ss_rules_package(const char *master);    /* read its ignore list again */
 void  mc_init(Machine *m);
+void  mc_package(Machine *m);                  /* a new disk from m->master: what it syncs is the package's choice */
 BOOL  mc_noclock(const Machine *m);           /* a wrong clock is nothing to ask about */
 BOOL  mc_setname(Machine *m, const char *name);    /* FALSE = not a valid name */
 LONG  mc_group(const char *name);              /* -1 = no such group */
@@ -186,7 +188,7 @@ LONG  ms_package(const char *master);
 #define PK_LINE    300
 #define PK_PATH    160
 #define PK_IGNORES 64
-typedef struct { LONG last; char name[32], id[12], address[256]; BOOL noclock, link; } PkInfo;   /* link: only says where the package is */
+typedef struct { LONG last; char name[32], id[12], address[256]; BOOL noclock, link, groups; ULONG share; } PkInfo;   /* link: only says where the package is */
 LONG  ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *path));
 /* Read all data of a revision and check it. */
 BOOL  ms_verify(const char *master, ULONG rev, Report *rep);

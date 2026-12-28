@@ -72,6 +72,12 @@ SetupSync does not ask about a clock that is not set either; the users can chang
 ## The two lists
 
 * `exclude`: never part of the package.
+* `skip`: groups of settings that updates skip on the users' disks, such as `Network CPU`. A new
+  disk always has everything, and whatever is not skipped is kept up to date without asking:
+  CPU libraries, preferences, `WBStartup`, `S`. Every user can change the groups in *Settings*;
+  the line is only where a new disk starts. A file that a user has changed is still asked about.
+  Of the startup files only the changed lines are sent. The machine that publishes has groups of
+  its own: what it does not sync never reaches the master, and the script says so.
 * `ignore`: installed with the disk, but never changed by an update. Meant for what everybody
   sets up for himself, such as the network. At most 64 lines. The users have a list of their
   own beside it.

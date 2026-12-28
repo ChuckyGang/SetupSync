@@ -31,6 +31,21 @@ static BOOL highest(void *ud, const PInfo *pi)
     return TRUE;
 }
 
+/* The groups of a package's "Skip" line, by name: all others are synced.  Startup files are never
+ * replaced whole, their lines always come. */
+static ULONG skipping(char *l)
+{
+    ULONG share = ~(ULONG)(1UL << SS_GROUP_STARTUP);
+    while (*l) {
+        char *w = l;
+        LONG g;
+        while (*l && *l != ' ') l++;
+        if (*l) *l++ = 0;
+        if (*w && (g = mc_group(w)) >= 0) share &= ~(1UL << g);
+    }
+    return share;
+}
+
 /* "<date> <time> <bytes> <comment>" after the number, for ms_each. */
 static BOOL each_line(char *l, LONG n, RevFn each, void *ud)
 {
@@ -78,6 +93,7 @@ static LONG pk_read(const char *master, PkInfo *p, void (*ignore)(const char *pa
         } else if (p && !ab_strnicmp(line, "Name=", 5)) ab_strlcpy(p->name, line + 5, sizeof(p->name));
         else if (p && !ab_strnicmp(line, "Id=", 3)) ab_strlcpy(p->id, line + 3, sizeof(p->id));
         else if (p && !ab_strnicmp(line, "Address=", 8)) { if (l - 8 < sizeof(p->address)) ab_strlcpy(p->address, line + 8, sizeof(p->address)); }
+        else if (p && !ab_strnicmp(line, "Skip=", 5)) { p->groups = TRUE; p->share = skipping(line + 5); }
         else if (p && !ab_strnicmp(line, "Clock=", 6)) p->noclock = !ab_stricmp(line + 6, "Ignore");
         l = 0;
     }
@@ -349,8 +365,9 @@ BOOL ms_setos(const char *master, LONG os)
 
 BOOL ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write)
 {
-    char path[AB_PATHLEN], text[400], v[24];
+    char path[AB_PATHLEN], text[600], v[24];
     ABDate d;
+    LONG i;
     if (ms_package(master)) return TRUE;           /* nothing is written there, and names are nobody's */
     sub(master, "Machines", m->name, path, sizeof(path));
     if (small_read(path, text, sizeof(text)) > 0) {
@@ -360,7 +377,9 @@ BOOL ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write)
     if (!write) return TRUE;
     plat_now(&d);
     ab_datestr(&d, v, sizeof(v));
-    snprintf(text, sizeof(text), "Id=%s\nDescription=%s\nRevision=%lu\nSeen=%s\n", m->id, m->desc, (unsigned long)rev, v);
+    snprintf(text, sizeof(text), "Id=%s\nDescription=%s\nRevision=%lu\nSeen=%s\nSkip=", m->id, m->desc, (unsigned long)rev, v);
+    for (i = 0; ss_groups[i].name; i++) if (!(m->share & (1UL << i))) { ab_strlcat(text, ss_groups[i].name, sizeof(text)); ab_strlcat(text, " ", sizeof(text)); }
+    ab_strlcat(text, "\n", sizeof(text));              /* tools/package.py looks at it */
     {
         char dir[AB_PATHLEN];
         sub(master, "Machines", NULL, dir, sizeof(dir));

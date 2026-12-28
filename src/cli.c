@@ -402,6 +402,10 @@ static LONG run(SIPTR *a, Report *rep)
         PkInfo pk;
         if (ms_package_info((char *)a[A_MASTER], &pk, NULL) > 0) mc_setname(&m, pk.name);
     }
+    if (a[A_DEPLOY] && a[A_MASTER]) {
+        ab_strlcpy(m.master, (char *)a[A_MASTER], sizeof(m.master));
+        mc_package(&m);
+    }
     if (!machine_args(a, &m, rep)) return rc;
     if (!ss_clock(clock) && !mc_noclock(&m)) rep_msg(rep, RL_WARN, GS(MSG_THE_CLOCK_IS_NOT_SET_SHELL), clock);
     if (a[A_SETUP]) {

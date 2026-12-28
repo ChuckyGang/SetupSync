@@ -119,12 +119,15 @@ The only file that changes is `Package`, text in ISO-8859-1 with one LF per line
     Id=1a2b3c4d
     Address=http://www.example.com/a-long-secret-name/
     Clock=Ignore
+    Skip=Network CPU
     Ignore=Devs/NetInterfaces
     Release=1 2026-12-28 15:30:00 54321098 First release
     Release=2 2027-01-10 20:00:00 120345 New SysInfo
     End
 
 `Id` is the one in `Revs/Ground`. `Address` may be missing (only given away as an archive).
+`Skip` names the settings groups that a disk installed from the package does not sync, all others
+are synced; without the line it starts as any new machine.
 A file without `Release` lines but with an `Address` is a link: the package is at that address.
 `Clock=Ignore` (may be missing): no questions about a clock that is not set; `Clock=Ignore` or
 `Clock=Ask` in a machine's `Machine` file goes before it.

@@ -54,6 +54,11 @@ exclude =
 ignore =
 #    Devs/NetInterfaces
 
+# Groups of settings that updates skip on the users' disks: Screenmodes RTG AHI Network CPU
+# Drives Printer Look Language Icons. A new disk has them all, and everything that is not
+# skipped is kept up to date. Every user can change that in Settings.
+skip = Network
+
 # "ignore": SetupSync does not ask about a clock that is not set, for machines without
 # one. The users can change that for themselves.
 clock = ask
@@ -64,6 +69,8 @@ split = 8
 
 FILE, DIR = 1, 2
 STARTER, OUT = 2, 4                      # record flags
+GROUPS = 'Screenmodes RTG AHI Network CPU Drives Printer Look Language Icons'.split()       # src/rules.c
+WHOLE = re.compile(r'S/([^/]*STARTUP[^/]*|MULTIBOOT[^/]*\.CFG)')         # each machine has its own
 PROT = 0xEF                              # the protection bits that count
 
 
@@ -316,7 +323,7 @@ class Settings:
             s = c['package']
         except (OSError, UnicodeError, configparser.Error, KeyError) as e:
             raise Stop('Cannot use the settings %s: %s' % (path, e))
-        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'clock', 'split'}
+        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'skip', 'clock', 'split'}
         if set(s) - known:
             raise Stop('%s: unknown setting: %s' % (path, ', '.join(sorted(set(s) - known))))
 
@@ -336,6 +343,14 @@ class Settings:
         self.ignore = lines('ignore')
         if len(self.ignore) > 64 or any(len(x) >= 160 or '\t' in x for x in self.ignore):
             raise Stop('%s: "ignore" takes at most 64 lines of 159 characters' % path)
+        self.skip = []
+        for x in s.get('skip', '').replace(',', ' ').split():
+            g = [y for y in GROUPS if y.lower() == x.lower()]
+            if x.lower() == 'startup':
+                raise Stop('%s: startup files are not skipped as a group: only their changed lines are sent.\nUse "ignore" for one of them' % path)
+            if not g:
+                raise Stop('%s: there is no group "%s" to skip. There are: %s' % (path, x, ' '.join(GROUPS)))
+            self.skip += [y for y in g if y not in self.skip]
         self.clock = s.get('clock', 'ask').strip().lower()
         if self.clock not in ('ask', 'ignore'):
             raise Stop('%s: "clock" must be ask or ignore' % path)
@@ -405,6 +420,7 @@ class Package:
             l.append('Address=' + cfg.address)
         if cfg.clock == 'ignore':
             l.append('Clock=Ignore')
+        l.append('Skip=' + ' '.join(cfg.skip))
         l += ['Ignore=' + x for x in cfg.ignore]
         l += [('Release=%d %s %d %s' % r).rstrip() for r in self.revs]
         return '\n'.join(l + ['End', '']).encode('latin-1')
@@ -457,10 +473,21 @@ def note(master, rev):
     return ''
 
 
+def source_skips(master, rev):
+    """The groups that the machine that published this revision does not sync."""
+    try:
+        with open(os.path.join(master, 'Revs', 'r%06d.txt' % rev), encoding='latin-1') as f:
+            name = re.search(r'^Machine=(.*)$', f.read(), re.M)[1]
+        with open(os.path.join(master, 'Machines', name + '.txt'), encoding='latin-1') as f:
+            return re.search(r'^Skip=(.*)$', f.read(), re.M)[1].split()
+    except (OSError, TypeError):
+        return []
+
+
 def same(a, b):
     """Equal to the users: the date alone does not count, as in SetupSync."""
-    return ((a.type, a.size, a.crc, a.comment, a.link, a.prot & PROT, a.flags)
-            == (b.type, b.size, b.crc, b.comment, b.link, b.prot & PROT, b.flags))
+    return ((a.type, a.size, a.crc, a.comment, a.link, a.prot & PROT, a.flags & OUT)
+            == (b.type, b.size, b.crc, b.comment, b.link, b.prot & PROT, b.flags & OUT))
 
 
 class Plan:
@@ -488,6 +515,9 @@ class Plan:
         seen = set()
         for r in recs:
             key = upper(r.path)
+            if r.flags & STARTER and not WHOLE.fullmatch(key):
+                r = r.copy()                              # not for new disks only: updates bring it too
+                r.flags &= ~STARTER
             was = old.get(key)
             if r.flags & OUT or cfg.excluded(r.path):
                 # Not given away any more. Who has it keeps it, as with a master;
@@ -582,6 +612,10 @@ class Plan:
             print('Left out: %d files and drawers (excluded, or taken out of the master).' % self.left)
         if self.still:
             print('NOTE: %d files are not given away any more, but older releases still have them.' % self.still)
+        held = [x for x in source_skips(c.master, self.rev) if x in GROUPS and x not in c.skip]
+        if held:
+            print('NOTE: the machine that published this skips %s itself, so changes there never\n'
+                  '      reach the master. Untick them there in Settings, or add them to "skip".' % ', '.join(held))
         if self.packed:
             print('NOTE: %d files are XPK packed on the master. Their contents cannot be checked here, and\n'
                   '      the users need xpkmaster.library and the packer to install them.' % self.packed)
@@ -785,7 +819,7 @@ def release(cfg, a):
         if plan.pkg.render(cfg) == plan.pkg.data:
             print('Nothing is new since release %d.' % plan.pkg.last)
             return
-        print('No file is new since release %d, but the name, the address, the clock or the ignore list is.' % plan.pkg.last)
+        print('No file is new since release %d, but the name, the address, the clock, what is skipped or the ignore list is.' % plan.pkg.last)
         if a.command == 'preview' or not (a.yes or ask('Change it in the package?')):
             return
         write_file(plan.pkg.path, plan.pkg.render(cfg))
