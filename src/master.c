@@ -112,6 +112,32 @@ void ms_resolve(char *path, ULONG size)
     if (path[0] && !web_is(path) && ms_package_info(path, &p, NULL) < 0 && p.link && strlen(p.address) < size) ab_strlcpy(path, p.address, size);
 }
 
+/* One drawer too high, such as the unpacked archive with the package's drawer in it: is there
+ * just one drawer with a package in this one?  Then path becomes that. */
+typedef struct { const char *dir; char sub[AB_PATHLEN], hit[AB_PATHLEN]; LONG n; } Inside;
+
+static BOOL inside_fn(void *ud, const PInfo *pi)
+{
+    Inside *in = (Inside *)ud;
+    if (pi->type != REC_DIR) return TRUE;
+    ab_join(in->sub, sizeof(in->sub), in->dir, pi->name);
+    if (!ms_package(in->sub)) return TRUE;
+    if (!in->n++) ab_strlcpy(in->hit, in->sub, sizeof(in->hit));
+    return in->n < 2;
+}
+
+void ms_find(char *path, ULONG size)
+{
+    Inside *in;
+    if (path[0] && !web_is(path) && !ms_package(path) && plat_exists(path) && (in = (Inside *)mem_alloc(sizeof(Inside)))) {
+        in->dir = path;
+        plat_scandir(path, inside_fn, in);
+        if (in->n == 1 && strlen(in->hit) < size) ab_strlcpy(path, in->hit, size);
+        mem_free(in);
+    }
+    ms_resolve(path, size);
+}
+
 LONG ms_package(const char *master) { return ms_package_info(master, NULL, NULL); }
 
 LONG ms_current(const char *master, Report *rep)

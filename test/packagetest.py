@@ -95,7 +95,7 @@ def webtest():
     cfg('cv', master=W + '/nas3', build=W + '/bw', address=RURL + 'bw/', name='Web Disk', program=W + '/prog'); tool('starter', W + '/start.lha', cfg='cv')
     if shutil.which('lha'):
         os.makedirs(W + '/st'); subprocess.run(['lha', 'xqw=' + W + '/st', W + '/start.lha'], check=True, capture_output=True); I = 'st/Web Disk-Install/'; assert get(I + 'SetupSync') == get('prog') and b'"Web Disk-Web"' in get(I + 'ReadMe')
-        os.makedirs(W + '/w8'); w('w8', 'DEPLOY', 'YES', url=W + '/' + I + 'Web Disk-Web'); assert tree('w8') == tree('t3')
+        os.makedirs(W + '/w8'); w('w8', 'DEPLOY', 'YES', url=W + '/' + I + 'Web Disk-Web'); assert tree('w8') == tree('t3'); os.makedirs(W + '/w9'); w('w9', 'DEPLOY', 'YES', url=W + '/' + I[:-1]); assert tree('w9') == tree('t3')
     os.makedirs(W + '/w6'); assert 'From the web' in w('w6', 'DEPLOY', 'YES', url=W + '/bw') and not Real.log; w('w6', 'SETUP', url=W + '/lk'); assert 'revision 4   Master: revision 4' in w('w6', 'STATUS', url='')
 
 def put(p, data, comment=None, prot=None):
@@ -265,6 +265,11 @@ try:
     os.makedirs(W + '/n3'); ss('DEPLOY', 'YES', 'TO=' + W + '/n3', 'MASTER=' + W + '/bn'); assert get('n3/S/User-Startup') == b'Echo user\nEcho more\n' and 'Nothing to change' in ss('UPDATE', 'YES', 'SYS=' + W + '/n3')
     put('ns/S/User-Startup', 'Echo user\nEcho last\n'); ss('PUBLISH', 'YES', 'SYS=' + W + '/ns'); tool('release', '--yes', cfg='cn'); ss('UPDATE', 'YES', 'SYS=' + W + '/n3'); assert get('n3/S/User-Startup') == b'Echo user\nEcho last\n'
     os.makedirs(W + '/n4'); ss('DEPLOY', 'YES', 'TO=' + W + '/n4', 'MASTER=' + W + '/bn'); assert get('n4/S/User-Startup') == b'Echo user\nEcho last\n'
+    # One drawer too high will do, if there is just one package in it; a master is not mistaken for one.
+    os.makedirs(W + '/up/x/deep'); os.makedirs(W + '/up/empty'); shutil.copytree(W + '/bn', W + '/up/My-Web'); put('up/ReadMe', 'x')
+    os.makedirs(W + '/n5'); ss('DEPLOY', 'YES', 'TO=' + W + '/n5', 'MASTER=' + W + '/up'); assert get('n5/S/User-Startup') == get('n4/S/User-Startup') and (W + '/up/My-Web').encode() in get('n5/S/SetupSync/Machine')
+    shutil.copytree(W + '/bn', W + '/up/Two'); os.makedirs(W + '/n6'); subprocess.run([BIN, 'DEPLOY', 'YES', 'TO=' + W + '/n6', 'MASTER=' + W + '/up'], capture_output=True); assert not os.listdir(W + '/n6')
+    os.makedirs(W + '/n7'); ss('DEPLOY', 'YES', 'TO=' + W + '/n7', 'MASTER=' + W + '/nn', 'MACHINE=N'); assert (W + '/nn').encode() in get('n7/S/SetupSync/Machine')
     # The example settings can be read.
     open(W + '/ex', 'wb').write(subprocess.check_output([sys.executable, TOOL, 'example'])); assert 'Cannot read the master' in tool('preview', ok=False, cfg='ex')
     print('ok   package')

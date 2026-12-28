@@ -685,7 +685,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize, BOOL pack
                 if (package) {
                     if (!f->v[3][0]) { ui_ask(w, GS(MSG_WHERE_IS_THE_DISK_PACKAGE), "", GS(MSG_OK)); break; }
                     if (!ab_stricmp(f->v[0], f->v[3])) { ui_ask(w, GS(MSG_THE_PACKAGE_CANNOT_BE_INSTALLED_ON), f->v[3], GS(MSG_OK)); break; }
-                    ms_resolve(f->v[3], 256);
+                    ms_find(f->v[3], 256);
                     if (web_is(f->v[3])) {                   /* its name comes when it is fetched */
                         if (!web_good(f->v[3])) { ui_ask(w, GS(MSG_THIS_IS_NO_ADDRESS), f->v[3], GS(MSG_OK)); break; }
                         strcpy(pk.name, "Package");

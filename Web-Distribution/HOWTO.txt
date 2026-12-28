@@ -58,8 +58,7 @@ WHAT THE USER DOES
  2. Press Deploy disk... (if Settings opens first: Deploy disk
     package...)
  3. Install to: an empty partition.
- 4. Disk package: the drawer inside the archive with a name that
-    ends with -Web.
+ 4. Disk package: the drawer that was unpacked.
  5. Press Go on... and enter the login.
  6. Make the partition bootable and start from it.
  7. Later: Update... fetches what is new.

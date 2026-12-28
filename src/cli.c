@@ -389,7 +389,7 @@ static LONG run(SIPTR *a, Report *rep)
     if (a[A_MASTER] && strlen((char *)a[A_MASTER]) < sizeof(m.master)) {
         static char master[256];
         ab_strlcpy(master, (char *)a[A_MASTER], sizeof(master));
-        ms_resolve(master, sizeof(master));
+        if (a[A_DEPLOY]) ms_find(master, sizeof(master)); else ms_resolve(master, sizeof(master));
         a[A_MASTER] = (SIPTR)master;
         if (web_is(master) && !web_good(master)) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_IS_NO_ADDRESS), master); return rc; }
     }

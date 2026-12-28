@@ -209,6 +209,7 @@ upload), `lha` (all of it as one archive, for people without a network), `check`
 
 **Deploy disk...** installs a package on an empty partition, always its newest release. The
 package is the unpacked archive, or a drawer on a share: the one with the file `Package` in it.
+The drawer above it will do too, if there is only one package in it.
 SetupSync needs no settings for that on the system it is started from. In the Shell:
 
     SetupSync DEPLOY TO=DH1: MASTER=Share:Packages/MyDisk

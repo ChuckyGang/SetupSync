@@ -824,8 +824,8 @@ empty, formatted partition for the new disk.
  1. Start SetupSync. If it asks for settings first, press "Deploy disk
     package..." in that window, else "Deploy disk..." in the main window.
  2. Install to:    the empty partition.
-    Disk package:  Pick..., and choose the drawer "%(drawer)s" that is
-    beside this text.
+    Disk package:  Pick..., and choose the drawer that this text is in, or
+    "%(drawer)s" in it.
  3. Go on... If you are asked for a name and password, use the ones you got.
  4. When it is ready, make the partition bootable (HDToolBox or a tool like
     it) and start from it.

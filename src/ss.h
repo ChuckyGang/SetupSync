@@ -217,6 +217,7 @@ void  ms_unlock(const char *master);
 const char *mr_errtext(LONG code);
 /* path is a drawer that only says where the package is: becomes that address. */
 void  ms_resolve(char *path, ULONG size);
+void  ms_find(char *path, ULONG size);       /* the same for DEPLOY: it may be in the one drawer below, too */
 
 /* ---- web.c: a package on a web server ---- */
 BOOL  web_is(const char *master);             /* http:... */

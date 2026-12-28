@@ -142,7 +142,8 @@ A disk package is a whole bootable disk that somebody gives to others, over the 
 archive. The users only fetch: nothing goes back.
 
 **To use one:** start SetupSync and press **Deploy disk...** (or **Deploy disk package...** in the
-first Settings window). Pick an empty partition, and as *Disk package* the drawer you were given.
+first Settings window). Pick an empty partition, and as *Disk package* the drawer you were given
+(the one you unpacked).
 If the server wants a name and password, SetupSync asks. Make the partition bootable and start
 from it. After that **Update** fetches what is new.
 
