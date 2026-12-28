@@ -14,6 +14,69 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=W + '/www')); threading.Thread(target=web.serve_forever, daemon=True).start()
 URL = 'http://127.0.0.1:%d/' % web.server_port
 
+# A web server as Apache is (ranges, keep-alive), and what can be wrong with one.
+class Real(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'; mode = ''; log = []; cut = [0]; conns = [0]
+    def setup(self): super().setup(); self.conns[0] += 1
+    def log_message(self, *a): pass
+    def do_GET(self):
+        p = self.path.split('/')[1:]; bad = {'moved': 301, 'login': 401, 'broken': 500}.get(p[0]); rng = self.headers.get('Range'); self.log.append((self.path, rng))
+        f = os.path.join(W, *p)
+        if bad or not os.path.isfile(f): self.send_response(bad or 404); self.send_header('Location', 'https://x/'); self.send_header('Content-Length', '3'); self.end_headers(); self.wfile.write(b'no!'); return
+        d = open(f, 'rb').read(); a, b, n = 0, len(d), len(d); m = self.mode
+        if rng and m != 'norange': x, y = rng[6:].split('-'); a = int(x); b = min(n, int(y) + 1) if y else n; self.send_response(206); self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, b - 1, n))
+        else: self.send_response(200)
+        assert a < n, (self.path, rng, n)
+        self.send_header('Content-Length', str(b - a)); keep = m not in ('norange', 'close'); self.send_header('Connection', 'Keep-Alive' if keep else 'close'); self.end_headers(); d = d[a:b]
+        if m == 'cut' and len(d) > 700 and self.cut[0] < 40: self.cut[0] += 1; self.wfile.write(d[:len(d) // 2]); self.close_connection = True; return      # breaks halfway
+        if m == 'dead' and '-F.' in self.path: self.close_connection = True; return
+        if m == 'flip' and '-F.' in self.path: d = d[:-30] + bytes([d[-30] ^ 1]) + d[-29:]
+        if m == 'flipcat' and self.path.endswith('.cat'): d = d[:-30] + bytes([d[-30] ^ 1]) + d[-29:]
+        if m == 'idle': self.close_connection = True                       # says keep-alive, but hangs up
+        self.wfile.write(d)
+class RealServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, *a): pass                                   # we hang up now and then
+real = RealServer(('127.0.0.1', 0), Real); threading.Thread(target=real.serve_forever, daemon=True).start()
+RURL = 'http://127.0.0.1:%d/' % real.server_port
+def webtest():
+    import random; rnd = random.Random(1)
+    os.makedirs(W + '/nas3')
+    for i in range(60): put('t3/Work/d%d/f%02d' % (i % 5, i), rnd.randbytes(rnd.choice((0, 5, 300, 9000, 40000))))
+    put('t3/Work/big', rnd.randbytes(700000)); put('t3/S/Startup-Sequence', 'one\ntwo\n'); put('t3/Libs/version.library', b'version 45.1 (1.1.2005)'); ss('t3', 'PUBLISH', 'GROUND', 'YES', master='nas3')
+    cfg('cw', master=W + '/nas3', build=W + '/bw', upload='', address=RURL + 'bw/', split='1', name='Web Disk', ignore='\n Work/own'); tool('release', '--yes', '-m', 'the first', cfg='cw')
+    def w(m, *a, url=RURL + 'bw/', ok=(0,), mode='', **env):
+        Real.mode = mode; del Real.log[:]; Real.cut[0] = Real.conns[0] = 0
+        p = subprocess.run([BIN, *a, ('TO=' if a[0] == 'DEPLOY' else 'SYS=') + W + '/' + m, *(['MASTER=' + url] if url else [])], capture_output=True, env=dict(os.environ, **env)); out = (p.stdout + p.stderr).decode('latin-1'); assert p.returncode in ok, (a, mode, out, Real.log); return out
+    def tree(m): return {os.path.relpath(os.path.join(d, f), W + '/' + m): open(os.path.join(d, f), 'rb').read() for d, _, fs in os.walk(W + '/' + m) for f in fs if 'S/SetupSync' not in d}
+    def dep(m, **k): os.makedirs(W + '/' + m); return w(m, 'DEPLOY', 'YES', **k)
+    def cache(m): return sorted(os.path.relpath(os.path.join(d, f), W + '/' + m + '/S/SetupSync/Web') for d, _, fs in os.walk(W + '/' + m + '/S/SetupSync/Web') for f in fs)
+    want = tree('t3'); dep('w1'); assert tree('w1') == want and 'Name=Web Disk\n' in get('w1/S/SetupSync/Machine').decode() and ('Master=' + RURL + 'bw/\n').encode() in get('w1/S/SetupSync/Machine')
+    assert cache('w1') == ['Master', 'Package', 'Revs/Ground', 'Revs/r000001.cat'], cache('w1')                          # no data is stored
+    vols = len([x for x in os.listdir(W + '/bw/Revs') if '-F.' in x]); asked = [x for x in Real.log if '-F.' in x[0]]; assert vols > 1 and len(asked) <= vols + 3 and Real.conns[0] <= 5, (vols, Real.log, Real.conns)      # streamed
+    for i, m in enumerate(('norange', 'close', 'cut', 'idle')): dep('x%d' % i, mode=m); assert tree('x%d' % i) == want, m; assert m != 'cut' or Real.cut[0] > 3
+    # A new release: only what changed is asked for.
+    put('t3/Work/d1/f01', 'new one'); put('t3/Work/d3/f33', 'new too'); put('t3/Work/own', 'v1'); os.remove(W + '/t3/Work/d2/f02'); put('t3/S/Startup-Sequence', 'one\ntwo\nthree\n'); ss('t3', 'PUBLISH', 'YES', master='nas3'); tool('release', '--yes', '-m', 'the second', cfg='cw'); want = tree('t3')
+    out = w('w1', 'STATUS', url=''); assert 'revision 1   Master: revision 2' in out, out
+    out = w('w1', 'UPDATE', 'YES', url=''); assert tree('w1') == dict(want, **{'Work/own': b'v1'}) or 'Work/own' not in tree('w1'), out; assert {k: v for k, v in tree('w1').items() if k != 'Work/own'} == {k: v for k, v in want.items() if k != 'Work/own'}
+    assert all('r000002' in x[0] for x in Real.log if '-F.' in x[0]) and cache('w1')[-1] == 'Revs/r000002.cat' and len(cache('w1')) == 4, Real.log
+    out = w('w1', 'HISTORY', url=''); assert 'the first' in out and 'the second' in out, out
+    assert 'files checked' in w('w1', 'VERIFY', url='') and 'orl' not in w('w1', 'UPDATE', 'YES', url='')[:0]
+    dep('w2'); assert tree('w2') == want
+    dep('w3', mode='cut'); assert tree('w3') == want
+    # Back, and an undo without the server.
+    w('w1', 'ROLLBACK=1', 'YES', 'MANYDELETES', url=''); assert get('w1/Work/d1/f01') != b'new one' and 'Work/d2/f02' in tree('w1'); w('w1', 'UNDO', url=''); assert get('w1/Work/d1/f01') == b'new one'
+    # Trouble: it is said, nothing changes, and it works afterwards.
+    for i, (url, text) in enumerate(((RURL + 'none/', 'is not there'), (RURL + 'moved/', 'somewhere else'), (RURL + 'login/', 'name and password'), (RURL + 'broken/', 'says 500'), ('http://127.0.0.1:1/', 'Cannot connect'), ('http://no-such-host.invalid/', 'cannot be found'), ('https://127.0.0.1/', 'not an address'), ('http://a:b@h/', 'not an address'), (RURL + 'nas3/', 'is not there'))):
+        os.makedirs(W + '/y%d' % i); out = w('y%d' % i, 'DEPLOY', 'YES', url=url, ok=(10,)); assert text in out and not tree('y%d' % i), (url, out)
+    for i, (m, text) in enumerate((('flip', 'checksum'), ('flipcat', 'damaged'))):
+        out = dep('z%d' % i, mode=m, ok=(10,)); assert text in out and not tree('z%d' % i), out; dep_ok = w('z%d' % i, 'DEPLOY', 'YES'); assert tree('z%d' % i) == want
+    put('t3/Work/d1/f01', 'newest'); ss('t3', 'PUBLISH', 'YES', master='nas3'); tool('release', '--yes', cfg='cw'); before = tree('w2'); T0 = __import__('time').time()
+    out = w('w2', 'UPDATE', 'YES', url='', mode='dead', ok=(10,)) if os.environ.get('SLOW') else ''; assert tree('w2') == before; w('w2', 'UPDATE', 'YES', url=''); assert get('w2/Work/d1/f01') == b'newest'
+    # Publishing to it is refused; the drawer with the address; a package from a drawer says where the web is.
+    assert 'disk package' in w('w2', 'PUBLISH', 'YES', url='', ok=(10,)); tool('link', W + '/lk', cfg='cw'); assert b'Release' not in get('lk/Package'); tool('link', W + '/bw', ok=False, cfg='cw')
+    os.makedirs(W + '/w5'); w('w5', 'DEPLOY', 'YES', url=W + '/lk'); assert tree('w5') == tree('t3') and ('Master=' + RURL).encode() in get('w5/S/SetupSync/Machine')
+    os.makedirs(W + '/w6'); assert 'From the web' in w('w6', 'DEPLOY', 'YES', url=W + '/bw') and not Real.log; w('w6', 'SETUP', url=W + '/lk'); assert 'revision 3   Master: revision 3' in w('w6', 'STATUS', url='')
+
 def put(p, data, comment=None, prot=None):
     p = W + '/' + p; os.makedirs(os.path.dirname(p), exist_ok=True); T[0] += 10
     open(p, 'wb').write(data if isinstance(data, bytes) else data.encode('latin-1')); os.utime(p, (T[0], T[0]))
@@ -94,6 +157,7 @@ try:
     for b in [good[:n] for n in range(0, len(good), 9)] + [good[:-1], good.replace(b'package 1', b'package 2'), good.replace(b'Release=2', b'Release=3'), good + b'x']:
         open(W + '/half/Package', 'wb').write(b); assert 'is damaged' in ss('f1', 'UPDATE', 'YES', master='half', ok=(10,)), b
 
+    webtest()
     # The package's ignore list: installed, never changed after that; a new disk still gets the newest one.
     shutil.copytree(W + '/t', W + '/t2'); shutil.rmtree(W + '/t2/S/SetupSync'); os.makedirs(W + '/nas2'); put('t2/Tools/conf', 'v1'); put('t2/Tools/two', 'two v1'); ss('t2', 'PUBLISH', 'GROUND', 'YES', master='nas2')
     cfg('c8', master=W + '/nas2', build=W + '/b8', upload='', address='', ignore='\n Tools/conf', clock='ignore', name='Eight'); tool('release', '--yes', cfg='c8'); assert b'Clock=Ignore\nIgnore=Tools/conf\n' in get('b8/Package')

@@ -374,6 +374,14 @@ static LONG run(SIPTR *a, Report *rep)
     mc = mc_load(&m, data);
     if (mc < 0) { rep_msg(rep, RL_ERROR, GS(MSG_THE_MACHINE_S_SETTINGS_IN), data); return rc; }
     if (a[A_DEPLOY] && !ss_empty(sys, rep)) return rc;
+    if (a[A_MASTER] && strlen((char *)a[A_MASTER]) < sizeof(m.master)) {
+        static char master[256];
+        ab_strlcpy(master, (char *)a[A_MASTER], sizeof(master));
+        ms_resolve(master, sizeof(master));
+        a[A_MASTER] = (SIPTR)master;
+        if (web_is(master) && !web_good(master)) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_IS_NO_ADDRESS), master); return rc; }
+        if (a[A_DEPLOY] && !web_refresh(master, TRUE, rep)) return rc;
+    }
     if (a[A_DEPLOY] && !a[A_MACHINE] && a[A_MASTER]) {      /* a disk package has a name of its own */
         PkInfo pk;
         if (ms_package_info((char *)a[A_MASTER], &pk, NULL) > 0) mc_setname(&m, pk.name);
@@ -420,6 +428,7 @@ static LONG run(SIPTR *a, Report *rep)
         return rc;
     }
     if (a[A_UNLOCK]) { ms_recover(s.master, rep); ms_unlock(s.master); return RETURN_OK; }
+    if ((a[A_HISTORY] || a[A_VERIFY]) && !web_refresh(s.master, FALSE, rep)) return rc;
     if (a[A_HISTORY]) { ms_history(s.master, rep); return RETURN_OK; }
     if (a[A_VERIFY]) {
         LONG cur = ms_current(s.master, rep);
@@ -507,7 +516,12 @@ static LONG run(SIPTR *a, Report *rep)
         failed += more;
     }
     ms_machine(s.master, &m, (ULONG)s.cur, TRUE);
-    if (deploy) outf(GS(MSG_IS_READY_ADD_IT_TO_2), s.sys);
+    if (deploy) {
+        static PkInfo pk;
+        outf(GS(MSG_IS_READY_ADD_IT_TO_2), s.sys);
+        if (!web_is(s.master) && ms_package_info(s.master, &pk, NULL) > 0 && pk.address[0])
+            rep_msg(rep, RL_INFO, GS(MSG_UPDATES_COME_FROM_HERE), s.master, s.sys, pk.address);
+    }
     return failed ? RETURN_WARN : RETURN_OK;
 }
 

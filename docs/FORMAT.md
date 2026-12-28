@@ -125,6 +125,7 @@ The only file that changes is `Package`, text in ISO-8859-1 with one LF per line
     End
 
 `Id` is the one in `Revs/Ground`. `Address` may be missing (only given away as an archive).
+A file without `Release` lines but with an `Address` is a link: the package is at that address.
 `Clock=Ignore` (may be missing): no questions about a clock that is not set; `Clock=Ignore` or
 `Clock=Ask` in a machine's `Machine` file goes before it.
 `Ignore` may occur up to 64 times, at most 159 characters: a path that is installed on a new disk, but that an

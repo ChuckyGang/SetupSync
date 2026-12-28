@@ -59,4 +59,5 @@ put(W + '/b/P96/Prefs', b'prefs' * 99); put(W + '/b/libs/p96.library', b'p96'); 
 print(ami('b', 'IGNORE', 'YES')); assert '0 to publish, 0 to fetch' in ami('b', 'STATUS')
 assert b';NOSYNC\nP96Mode\n;ENDNOSYNC\n' in low(tree('b'))['s/user-startup']
 ami('b', 'UNIGNORE=P96'); assert '1 to publish' in ami('b', 'STATUS') or '2 to publish' in ami('b', 'STATUS')
+shutil.rmtree(W + '/new'); os.makedirs(W + '/new'); out = ami('b', 'DEPLOY', 'TO=new:', 'YES', 'MASTER=http://localhost/x/', ok=(10,)); assert 'no TCP/IP stack' in out, out
 shutil.rmtree(W); print('ok   the Amiga program under vamos')

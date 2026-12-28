@@ -554,4 +554,10 @@ A way to give a whole disk to others (PACKAGE.md; files in FORMAT.md).
   release has the whole disk, and files on the package's ignore list would stay at release 1.
 * **The clock may be wrong or missing.** Releases are numbers. What an update is about to replace
   is read whatever its date says; normal machines trust size and date, as before.
-* Still to do in the program: HTTP with an optional login.
+* **HTTP** (`web.c`, `net_amiga.c`, `host/net_host.c`): the small files are kept in
+  `S/SetupSync/Web`, laid out like a package, so that `master.c` reads them there. The volumes are
+  streamed: an update first walks the list for what it will need, joins neighbours into ranges,
+  and then asks for each range once. HTTP/1.0 with keep-alive, so that no answer is chunked. A
+  server without ranges works too, only slower.
+* The web is not asked at every start, only by Check, Update, Roll back and History.
+* Still to do: an optional login.

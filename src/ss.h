@@ -88,6 +88,7 @@ typedef struct {
 #define CK_PACKAGE 0              /* as the package says */
 #define CK_IGNORE  1
 #define CK_ASK     2
+void  ss_rules_package(const char *master);    /* read its ignore list again */
 void  mc_init(Machine *m);
 BOOL  mc_noclock(const Machine *m);           /* a wrong clock is nothing to ask about */
 BOOL  mc_setname(Machine *m, const char *name);    /* FALSE = not a valid name */
@@ -185,7 +186,7 @@ LONG  ms_package(const char *master);
 #define PK_LINE    300
 #define PK_PATH    160
 #define PK_IGNORES 64
-typedef struct { LONG last; char name[32]; BOOL noclock; } PkInfo;
+typedef struct { LONG last; char name[32], id[12], address[256]; BOOL noclock, link; } PkInfo;   /* link: only says where the package is */
 LONG  ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *path));
 /* Read all data of a revision and check it. */
 BOOL  ms_verify(const char *master, ULONG rev, Report *rep);
@@ -195,6 +196,7 @@ typedef struct {
     VolReader v;
     CatHdr   *ch;
     CatRec   *cr;
+    const char *web;              /* the address, or NULL */
 } MReader;
 BOOL  mr_init(MReader *m, const char *master);
 void  mr_free(MReader *m);
@@ -207,6 +209,23 @@ void  ms_unlock(const char *master);
  * comes back if it fails.  ms_id: which ground install, "" = made without one.
  * State of another one says nothing about this master. */
 #define ID_LEN 12
+/* The text of a failed mr_extract. */
+#define WEB_FAILED 99
+const char *mr_errtext(LONG code);
+/* path is a drawer that only says where the package is: becomes that address. */
+void  ms_resolve(char *path, ULONG size);
+
+/* ---- web.c: a package on a web server ---- */
+BOOL  web_is(const char *master);             /* http:... */
+BOOL  web_good(const char *master);           /* and one that can be used */
+void  web_at(const char *data);               /* the small files are in "Web" below this */
+const char *web_root(const char *master);     /* where its small files are; else master itself */
+BOOL  web_refresh(const char *master, BOOL keep, Report *rep);       /* keep: the next one need not ask again.  Not on the web: TRUE */
+BOOL  web_catalog(const char *master, ULONG rev, Report *rep);
+void  web_seed(const char *from);             /* the small files from the package in from */
+void  web_plan(const SRec *r);                /* its data is needed next, in this order */
+LONG  web_extract(const char *master, VolReader *v, const SRec *r, PFile *dest, Report *rep);
+void  web_close(void);
 BOOL  ms_id(const char *master, char *id, Report *rep);
 BOOL  ms_ground_begin(const char *master, char *id, Report *rep);
 BOOL  ms_ground_end(const char *master, BOOL good, Report *rep);

@@ -279,12 +279,17 @@ LONG ss_mode(const char *path)
     return MODE_SYNC;
 }
 
+void ss_rules_package(const char *master)
+{
+    npk = 0;
+    if (master[0]) ms_package_info(master, NULL, pk_add);
+}
+
 void ss_rules(const Machine *m, BOOL all)
 {
     if (m) {
         cur = *m;
-        npk = 0;
-        if (m->master[0]) ms_package_info(m->master, NULL, pk_add);
+        ss_rules_package(m->master);
     }
     everything = all;
     grounding = kitting = FALSE;
@@ -357,6 +362,7 @@ LONG mc_load(Machine *m, const char *data)
     PFile *f;
     LONG n, size;
     mc_init(m);
+    web_at(data);
     ab_join(path, sizeof(path), data, "Machine");
     if (!plat_exists(path)) {                 /* stopped while it was being saved */
         ab_join(path, sizeof(path), data, "Machine.old");

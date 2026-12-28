@@ -1359,8 +1359,8 @@ Where is the disk package? It is a drawer with a file "Package" in it.
 MSG_THE_PACKAGE_CANNOT_BE_INSTALLED_ON
 %s is the disk package itself.\nChoose an empty partition to install it to.
 ;
-MSG_NOT_FROM_THE_WEB_YET
-%s\n\nThis version cannot fetch a disk package from the web yet.\nCopy it to a drawer first.
+MSG_THIS_IS_NO_ADDRESS
+%s\nis not an address SetupSync can use.\nIt looks like http://server/drawer/ (https does not work).
 ;
 MSG_THERE_IS_NO_DISK_PACKAGE_IN
 There is no disk package in %s
@@ -1373,3 +1373,45 @@ Do not ask about a clock that is not set
 ;
 MSG_CLOCK_MUST_BE_IGNORE_OR_ASK
 CLOCK must be IGNORE or ASK
+;
+MSG_THERE_IS_NO_TCP_IP_STACK
+There is no TCP/IP stack running (bsdsocket.library)
+;
+MSG_THE_SERVER_IS_NOT_KNOWN
+The server %s cannot be found. Is the network on?
+;
+MSG_CANNOT_CONNECT_TO
+Cannot connect to %s
+;
+MSG_THE_CONNECTION_BROKE
+The connection to %s broke
+;
+MSG_THE_SERVER_WANTS_A_LOGIN
+%s needs a name and password, that is not possible yet
+;
+MSG_IS_NOT_THERE
+%s is not there
+;
+MSG_THE_SERVER_SENDS_US_ELSEWHERE
+%s: the server says it is somewhere else (https?)
+;
+MSG_THE_SERVER_SAYS
+The server says %ld for %s
+;
+MSG_THE_SERVER_ANSWERS_NONSENSE
+The answer for %s makes no sense
+;
+MSG_COULD_NOT_BE_FETCHED
+could not be fetched
+;
+MSG_CHECK_AND_UPDATE_ASK_THE_WEB
+The master is on the web: Check and Update look for a new release
+;
+MSG_WHERE_DO_UPDATES_COME_FROM
+Where does the new disk get its updates from?\n\nThis disk package is also on the web:\n%s
+;
+MSG_THE_WEB_THIS_DRAWER
+The web|This drawer
+;
+MSG_UPDATES_COME_FROM_HERE
+Its updates come from %s. From the web: SetupSync SETUP SYS=%s MASTER=%s

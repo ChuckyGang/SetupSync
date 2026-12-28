@@ -383,6 +383,7 @@ static void show_info(struct Gui *g)
     ULONG rev = 0;
     LONG i, minor, os = ss_osversion(g->sys, &minor), k;
     data_dir(g, data);
+    web_at(data);                                /* a new disk may have been worked on */
     if (g->have) snprintf(g->info[0], sizeof(g->info[0]), GS(MSG_MACHINE), g->m.name, g->m.desc[0] ? " - " : "", g->m.desc);
     else ab_strlcpy(g->info[0], GS(MSG_THIS_MACHINE_HAS_NO_NAME_YET), sizeof(g->info[0]));
     if (os) snprintf(g->info[1], sizeof(g->info[1]), GS(MSG_SYSTEM_WORKBENCH), g->sys, (long)os, (long)minor);
@@ -412,6 +413,10 @@ static void look_master(struct Gui *g)
     if (!linked(g)) return;
     g->package = ms_package(g->m.master) != 0;
     busy(g, TRUE, GS(MSG_LOOKING_AT_THE_MASTER));
+    if (web_is(g->m.master)) {                   /* not at every start: Check and Update ask */
+        if (ms_package(g->m.master) > 0) add_line(g, GS(MSG_CHECK_AND_UPDATE_ASK_THE_WEB));
+        else if (!web_refresh(g->m.master, FALSE, &g->rep)) { busy(g, FALSE, NULL); return; }
+    }
     g->known = ms_current(g->m.master, &g->rep);
     if (g->known > 0) g->ground = ms_id(g->m.master, id, &g->rep) && id[0];
     busy(g, FALSE, NULL);
@@ -438,6 +443,11 @@ typedef struct { char v[NFIELDS][256]; } Fields;
 static BOOL master_there(struct Window *w, const char *path)
 {
     char x[AB_PATHLEN];
+    if (web_is(path)) {
+        if (web_good(path)) return TRUE;
+        ui_ask(w, GS(MSG_THIS_IS_NO_ADDRESS), path, GS(MSG_OK));
+        return FALSE;
+    }
     if (plat_exists(path)) return TRUE;
     if (!ui_ask(w, GS(MSG_THERE_IS_NO_DRAWER), path, GS(MSG_MAKE_IT_CANCEL))) return FALSE;
     ab_join(x, sizeof(x), path, "x");
@@ -584,13 +594,17 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize, BOOL pack
                 if (package) {
                     if (!f->v[3][0]) { ui_ask(w, GS(MSG_WHERE_IS_THE_DISK_PACKAGE), "", GS(MSG_OK)); break; }
                     if (!ab_stricmp(f->v[0], f->v[3])) { ui_ask(w, GS(MSG_THE_PACKAGE_CANNOT_BE_INSTALLED_ON), f->v[3], GS(MSG_OK)); break; }
-                    if (ab_strchr(f->v[3], '/') && !ab_strnicmp(f->v[3], "http", 4)) { ui_ask(w, GS(MSG_NOT_FROM_THE_WEB_YET), f->v[3], GS(MSG_OK)); break; }
-                    if (ms_package_info(f->v[3], &pk, NULL) <= 0) { ui_ask(w, pk.last < 0 ? GS(MSG_THE_DISK_PACKAGE_IS_DAMAGED) : GS(MSG_THERE_IS_NO_DISK_PACKAGE_IN), f->v[3], GS(MSG_OK)); break; }
+                    ms_resolve(f->v[3], 256);
+                    if (web_is(f->v[3])) {                   /* its name comes when it is fetched */
+                        if (!web_good(f->v[3])) { ui_ask(w, GS(MSG_THIS_IS_NO_ADDRESS), f->v[3], GS(MSG_OK)); break; }
+                        strcpy(pk.name, "Package");
+                    } else if (ms_package_info(f->v[3], &pk, NULL) <= 0) { ui_ask(w, pk.last < 0 ? GS(MSG_THE_DISK_PACKAGE_IS_DAMAGED) : GS(MSG_THERE_IS_NO_DISK_PACKAGE_IN), f->v[3], GS(MSG_OK)); break; }
                     ab_strlcpy(f->v[1], pk.name, 256);
                 }
                 if (!mc_setname(work, f->v[1])) { ui_ask(w, GS(MSG_THE_NAME_NEEDS_1_TO_31), "", GS(MSG_OK)); break; }
                 ab_strlcpy(work->desc, f->v[2], sizeof(work->desc));
                 if (!f->v[3][0]) { ui_ask(w, GS(MSG_WHERE_IS_THE_MASTER_A_DRAWER_ON), "", GS(MSG_OK)); break; }
+                ms_resolve(f->v[3], 256);
                 if (!master_there(w, f->v[3])) break;
                 ab_strlcpy(work->master, f->v[3], sizeof(work->master));
                 for (i = 0; i < ng_n; i++) if (chk[i]->Flags & GFLG_SELECTED) work->share &= ~(1UL << i); else work->share |= 1UL << i;
@@ -984,7 +998,9 @@ static void roll_back(struct Gui *g)
     if (!settled(g)) return;
     v = (Revs *)mem_alloc(sizeof(Revs));
     if (!v) return;
-    v->cur = ms_current(g->m.master, &g->rep);
+    busy(g, TRUE, GS(MSG_READING_THE_MASTER));
+    v->cur = web_refresh(g->m.master, TRUE, &g->rep) ? ms_current(g->m.master, &g->rep) : -1;
+    busy(g, FALSE, NULL);
     if (v->cur < 0) { attach(g); mem_free(v); return; }
     ms_each(g->m.master, rev_fn, v, &g->rep);
     if (!v->n) ui_ask(g->win, GS(MSG_THERE_IS_NO_OLDER_REVISION_ON), "", GS(MSG_OK));
@@ -1022,6 +1038,14 @@ static void offer_wipe(struct Gui *g)
     begin(g);
 }
 
+/* The small files of a package on the web go to the new disk. */
+static void to_target(const char *target)
+{
+    char data[AB_PATHLEN];
+    ss_datadir(target, data, sizeof(data));
+    web_at(data);
+}
+
 static void new_machine(struct Gui *g)
 {
     Machine *m = (Machine *)mem_alloc(sizeof(Machine));
@@ -1036,6 +1060,7 @@ static void new_machine(struct Gui *g)
         busy(g, TRUE, GS(MSG_LOOKING_AT_THE_PARTITION));
         if (!plat_exists(target)) { rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_FIND), target); ok = FALSE; }
         else ok = ss_empty(target, &g->rep);
+        if (ok && web_is(m->master)) { to_target(target); ok = web_refresh(m->master, TRUE, &g->rep); }
         busy(g, FALSE, NULL);
         if (ok) {
             char id[ID_LEN];
@@ -1060,20 +1085,37 @@ static void deploy_package(struct Gui *g)
 {
     Machine *m = (Machine *)mem_alloc(sizeof(Machine));
     static char target[256];
+    static PkInfo pk;
     char id[ID_LEN];
-    BOOL ok;
+    BOOL ok, web;
     if (!m) return;
     mc_init(m);
     target[0] = 0;
     if (g->package) ab_strlcpy(m->master, g->m.master, sizeof(m->master));
-    if (form(g, m, target, sizeof(target), TRUE) && (mc_noclock(m) || clock_ok(g))) {
+    if (form(g, m, target, sizeof(target), TRUE)) {
+        web = web_is(m->master);
         busy(g, TRUE, GS(MSG_LOOKING_AT_THE_PARTITION));
         if (!plat_exists(target)) { rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_FIND), target); ok = FALSE; }
-        else ok = ss_empty(target, &g->rep) && ms_id(m->master, id, &g->rep);
+        else ok = ss_empty(target, &g->rep);
+        if (ok) {
+            to_target(target);
+            ok = web_refresh(m->master, TRUE, &g->rep) && ms_package_info(m->master, &pk, NULL) > 0 && ms_id(m->master, id, &g->rep);
+            if (ok && web && !mc_setname(m, pk.name)) mc_setname(m, "Package");
+        }
         if (ok) rep_msg(&g->rep, RL_INFO, GS(MSG_RELEASE_OF_IS_INSTALLED), (long)ms_package(m->master), m->name, target);
         busy(g, FALSE, NULL);
-        if (ok) work(g, W_DEPLOY, target, m, id[0] != 0, FALSE);
-        else finished(g, FALSE);
+        if (ok && !mc_noclock(m) && !clock_ok(g)) { show_info(g); mem_free(m); return; }
+        if (!ok) finished(g, FALSE);
+        else if (work(g, W_DEPLOY, target, m, id[0] != 0, FALSE) && !web && pk.address[0] &&
+                 ui_ask(g->win, GS(MSG_WHERE_DO_UPDATES_COME_FROM), pk.address, GS(MSG_THE_WEB_THIS_DRAWER))) {
+            char data[AB_PATHLEN];
+            ss_datadir(target, data, sizeof(data));
+            to_target(target);
+            web_seed(m->master);
+            ab_strlcpy(m->master, pk.address, sizeof(m->master));
+            if (!mc_save(m, data)) rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_WRITE_TO), data);
+        }
+        show_info(g);
     }
     mem_free(m);
 }
@@ -1082,6 +1124,7 @@ static void history(struct Gui *g)
 {
     if (!g->m.master[0]) { add_line(g, GS(MSG_THERE_IS_NO_MASTER_YET_SEE)); return; }
     busy(g, TRUE, GS(MSG_READING_THE_MASTER));
+    if (web_is(g->m.master)) web_refresh(g->m.master, FALSE, &g->rep);       /* without the net: as it was */
     g->known = ms_current(g->m.master, &g->rep);
     if (g->known == 0) rep_msg(&g->rep, RL_INFO, GS(MSG_THE_MASTER_IS_EMPTY));
     else if (g->known > 0) ms_history(g->m.master, &g->rep);

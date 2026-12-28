@@ -252,7 +252,7 @@ DPK, CLK = 211, 212; os.environ['AMIBACKUP_NOW'] = '1978-01-01 00:07'
 gui(q, 'gad OK', 'expect The screen is too small', 'gad OK', gad(PACKAGE), 'expect A disk package', shot('pk_form_200'), gad(208), size='640x200')      # NTSC: Settings has no room
 for size in ('640x256', '640x480'): gui(q, 'gad OK', 'expect This machine', shot('pk_settings_' + size), gad(208), gad(PACKAGE), 'expect A disk package', shot('pk_form_' + size), gad(208), size=size)
 out = gui(q, 'gad OK', 'expect This machine', gad(DPK), 'expect A disk package', gad(207), 'expect Which partition', 'gad OK', 'set 200 ' + fr, gad(207), 'expect Where is the disk package', 'gad OK',
-          'set 203 http://x.y/z/', gad(207), 'expect from the web yet', 'gad OK', 'set 203 ' + pn, gad(207), 'expect There is no disk package in', 'gad OK', 'set 203 ' + fr, gad(207), 'expect itself', 'gad OK',
+          'set 203 http://x y/', gad(207), 'expect not an address', 'gad OK', 'set 203 ' + pn, gad(207), 'expect There is no disk package in', 'gad OK', 'set 203 ' + fr, gad(207), 'expect itself', 'gad OK',
           'set 203 ' + pk, gad(207), 'expect installed on the new', gad(DONE), 'expect is ready', 'gad OK', shot('pk_done'))
 assert 'Release 1 of My Disk' in out and 'Wipe' not in out and not os.path.exists(q + '/S') and get(fr + '/C/x') == 'x' and 'Name=My Disk\n' in get(fr + '/S/SetupSync/Machine'), out
 gui(q, 'gad OK', gad(208), gad(PACKAGE), 'set 200 ' + fr, 'set 203 ' + pk, gad(207), 'expect is not empty')
@@ -264,4 +264,25 @@ gui(fr, gad(SETTINGS), 'expect This machine', shot('pk_own_settings'), gad(CLK),
 gui(fr, 'expect is not set', 'gad OK', gad(SETTINGS), gad(CLK), gad(207), 'expect settings are saved'); assert 'Clock=Ignore' in get(fr + '/S/SetupSync/Machine'); gui(fr, gad(UPDATE), 'expect othing to fetch')
 del os.environ['AMIBACKUP_NOW']; gui(fr, gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', gad(DONE), 'expect revision 1'); assert get(fr + '/C/x') == 'x'
 print('ok   disk package')
+
+# the same from a web server: installed, updated, the address from a small drawer, a drawer that knows the web
+import functools, http.server, threading
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=W)); threading.Thread(target=web.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/pw/' % web.server_port
+pw, lk = W + '/pw', W + '/link'; open(W + '/pk.cfg', 'w').write('[package]\nname = Web Disk\nmaster = %s\nbuild = %s\naddress = %s\nclock = ignore\n' % (pn, pw, URL)); pack()
+subprocess.run([sys.executable, '-B', HERE + '/../tools/package.py', W + '/pk.cfg', 'link', lk], check=True, capture_output=True)
+f1, f2, f3 = W + '/f1', W + '/f2', W + '/f3'; [os.makedirs(x) for x in (f1, f2, f3)]
+def dep(to, src, *more): return gui(q, gad(DPK), 'set 200 ' + to, 'set 203 ' + src, gad(207), 'expect installed on the new', gad(DONE), 'expect is ready', 'gad OK', *more)
+out = gui(q, gad(DPK), 'set 200 ' + f1, 'set 203 https://a/b', gad(207), 'expect not an address', 'gad OK', 'set 203 ' + URL + 'none', gad(207), 'expect is not there', 'gad OK'); assert os.listdir(f1) == ['S']
+out = dep(f1, URL); assert 'Name=Web Disk\n' in get(f1 + '/S/SetupSync/Machine') and get(f1 + '/C/x') == 'x2' and 'of Web Disk' in out and not os.path.exists(q + '/S'), out
+dep(f2, lk); assert 'Master=' + URL in get(f2 + '/S/SetupSync/Machine')
+dep(f3, pw, 'expect Where does the new disk', shot('web_where'), 'gad The web'); assert 'Master=' + URL in get(f3 + '/S/SetupSync/Machine') and os.path.exists(f3 + '/S/SetupSync/Web/Package')
+put(src + '/C/x', 'x3', 1700001900); cli('PUBLISH', 'YES', 'SYS=' + src); pack()
+for f in (f1, f3):
+    out = gui(f, 'expect Check and Update look', shot('web_main'), gad(UPDATE), 'expect This comes from the master', gad(DONE), 'expect revision 2', 'gad OK'); assert get(f + '/C/x') == 'x3' and grey(out) == {PUBLISH, STARTER, MASTER, STOP}, out
+gui(f1, gad(HISTORY), gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', gad(DONE), 'expect revision 1'); assert get(f1 + '/C/x') == 'x2'
+gui(fr, gad(SETTINGS), 'set 203 ' + lk, gad(207), 'expect settings are saved'); assert 'Master=' + URL in get(fr + '/S/SetupSync/Machine')
+web.shutdown(); web.server_close(); out = gui(f1, gad(UPDATE), 'expect Cannot connect', 'gad OK'); assert get(f1 + '/C/x') == 'x2'
+print('ok   disk package on the web')
 shutil.rmtree(W)

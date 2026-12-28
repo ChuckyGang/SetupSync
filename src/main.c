@@ -22,6 +22,7 @@
 #include "locale_support.h"
 #include "gui.h"
 #include "version.h"
+#include "net.h"
 
 const char setupsync_ver[] = SETUPSYNC_VERSTRING;
 
@@ -78,6 +79,7 @@ static int setupsync_main(void)
         if (GfxBase)       CloseLibrary((struct Library *)GfxBase);
         if (IntuitionBase) CloseLibrary((struct Library *)IntuitionBase);
     }
+    net_end();
     LocaleClose();
     xpk_close();
     CloseLibrary((struct Library *)DOSBase);

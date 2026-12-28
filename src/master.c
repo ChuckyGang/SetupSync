@@ -8,7 +8,7 @@
 #include "locale_support.h"
 
 static void revname(ULONG rev, char *buf) { snprintf(buf, AB_STAMPLEN, "r%06lu", (unsigned long)rev); }
-static void revsdir(const char *master, char *buf, ULONG size) { ab_join(buf, size, master, "Revs"); }
+static void revsdir(const char *master, char *buf, ULONG size) { ab_join(buf, size, web_root(master), "Revs"); }
 
 void ms_catpath(const char *master, ULONG rev, char *buf, ULONG size)
 {
@@ -31,11 +31,23 @@ static BOOL highest(void *ud, const PInfo *pi)
     return TRUE;
 }
 
+/* "<date> <time> <bytes> <comment>" after the number, for ms_each. */
+static BOOL each_line(char *l, LONG n, RevFn each, void *ud)
+{
+    char d[24];
+    LONG i;
+    while (*l && *l != ' ') l++;
+    while (*l == ' ') l++;
+    ab_strlcpy(d, l, 20);                          /* 2026-12-28 17:22:36 */
+    for (i = 0; i < 3 && *l; i++) { while (*l && *l != ' ') l++; while (*l == ' ') l++; }
+    return each(ud, n, d, "", l);
+}
+
 /* A disk package (docs/FORMAT.md) looks like a master, but one only fetches from it.
  * Its file "Package" says which releases there are: a catalog of a later one is not
  * finished.  p (may be NULL) gets the rest of it, ignore (may be NULL) every path that an
  * update must not touch.  0 = a normal master, -1 = damaged or cannot be read. */
-LONG ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *path))
+static LONG pk_read(const char *master, PkInfo *p, void (*ignore)(const char *path), RevFn each, void *ud)
 {
     char path[AB_PATHLEN], *line;
     BFile *b;
@@ -43,8 +55,8 @@ LONG ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *p
     ULONG l = 0;
     BOOL end = FALSE, good = TRUE;
     if (p) memset(p, 0, sizeof(*p));
-    ab_join(path, sizeof(path), master, "Package");
-    if (!plat_exists(path)) return 0;
+    ab_join(path, sizeof(path), web_root(master), "Package");
+    if (!plat_exists(path)) return web_is(master) ? -1 : 0;
     b = (BFile *)mem_alloc(sizeof(BFile) + PK_LINE);
     if (!b) return -1;
     line = (char *)(b + 1);
@@ -59,19 +71,31 @@ LONG ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *p
         else if (!strcmp(line, "End")) end = TRUE;
         else if (!ab_strnicmp(line, "Release=", 8)) {
             if ((LONG)strtoul(line + 8, NULL, 10) == last + 1) last++; else good = FALSE;
+            if (each && good && !each_line(line + 8, last, each, ud)) each = NULL;
         } else if (!ab_strnicmp(line, "Ignore=", 7)) {              /* never forget one */
             if (l - 7 >= PK_PATH || l == 7 || ++ign > PK_IGNORES) good = FALSE;
             else if (ignore) ignore(line + 7);
         } else if (p && !ab_strnicmp(line, "Name=", 5)) ab_strlcpy(p->name, line + 5, sizeof(p->name));
+        else if (p && !ab_strnicmp(line, "Id=", 3)) ab_strlcpy(p->id, line + 3, sizeof(p->id));
+        else if (p && !ab_strnicmp(line, "Address=", 8)) { if (l - 8 < sizeof(p->address)) ab_strlcpy(p->address, line + 8, sizeof(p->address)); }
         else if (p && !ab_strnicmp(line, "Clock=", 6)) p->noclock = !ab_stricmp(line + 6, "Ignore");
         l = 0;
     }
     bf_close(b);
     mem_free(b);
+    if (p) p->link = good && end && !l && !last && p->address[0];
     if (!good || !end || l || !last) last = -1;
     if (p) p->last = last;
     return last;
 }
+LONG ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *path)) { return pk_read(master, p, ignore, NULL, NULL); }
+
+void ms_resolve(char *path, ULONG size)
+{
+    PkInfo p;
+    if (path[0] && !web_is(path) && ms_package_info(path, &p, NULL) < 0 && p.link && strlen(p.address) < size) ab_strlcpy(path, p.address, size);
+}
+
 LONG ms_package(const char *master) { return ms_package_info(master, NULL, NULL); }
 
 LONG ms_current(const char *master, Report *rep)
@@ -92,6 +116,7 @@ BOOL mr_init(MReader *m, const char *master)
     BOOL ok;
     revsdir(master, dir, sizeof(dir));
     ok = vr_init(&m->v, dir);
+    m->web = web_is(master) ? master : NULL;
     m->ch = (CatHdr *)mem_alloc(sizeof(CatHdr));
     m->cr = (CatRec *)mem_alloc(sizeof(CatRec));
     return ok && m->ch && m->cr;
@@ -100,6 +125,7 @@ BOOL mr_init(MReader *m, const char *master)
 void mr_free(MReader *m)
 {
     vr_free(&m->v);
+    if (m->web) web_close();
     if (m->ch) mem_free(m->ch);
     if (m->cr) mem_free(m->cr);
     m->ch = NULL; m->cr = NULL;
@@ -108,6 +134,7 @@ void mr_free(MReader *m)
 LONG mr_extract(MReader *m, const SRec *r, PFile *dest, Report *rep)
 {
     if (!r->size) return VR_OK;
+    if (m->web) return web_extract(m->web, &m->v, r, dest, rep);
     m->ch->nbak = 1;
     m->ch->bak[0].type = 'F';
     revname(r->rev, m->ch->bak[0].stamp);
@@ -115,6 +142,8 @@ LONG mr_extract(MReader *m, const SRec *r, PFile *dest, Report *rep)
     m->cr->size = r->size; m->cr->crc = r->crc; m->cr->vol = r->vol; m->cr->off = r->off;
     return vr_extract(&m->v, m->ch, m->cr, dest, rep);
 }
+
+const char *mr_errtext(LONG code) { return code == WEB_FAILED ? GS(MSG_COULD_NOT_BE_FETCHED) : vr_errtext(code); }
 
 /* Read back every file whose data is in revision `only` (0 = all). */
 BOOL ms_check(const char *master, const char *cat, ULONG only, Report *rep, ULONG *files)
@@ -131,14 +160,19 @@ BOOL ms_check(const char *master, const char *cat, ULONG only, Report *rep, ULON
     if (!c || !r || !have) { rep_msg(rep, RL_ERROR, GS(MSG_OUT_OF_MEMORY)); ok = FALSE; }
     else if (!sc_open(c, cat, &h)) { rep_msg(rep, RL_ERROR, GS(MSG_THE_FILE_LIST_IS_MISSING_OR), cat); ok = FALSE; }
     else {
-        while ((rc = sc_next(c, r)) == 1) {
+        if (m.web) {
+            while (sc_next(c, r) == 1) if (r->type == REC_FILE && (!only || r->rev == only)) web_plan(r);
+            sc_close(c);
+            if (!sc_open(c, cat, &h)) rc = -1;
+        }
+        while (rc >= 0 && (rc = sc_next(c, r)) == 1) {
             LONG e;
             if (r->type != REC_FILE || (only && r->rev != only)) continue;
             bytes += r->size;
             rep_progress(rep, r->path, *files, bytes);
             e = mr_extract(&m, r, NULL, rep);
             if (e == VR_STOPPED) { ok = FALSE; break; }
-            if (e) { rep_msg(rep, RL_ERROR, "r%lu: %s: %s", (unsigned long)r->rev, r->path, vr_errtext(e)); ok = FALSE; }
+            if (e) { rep_msg(rep, RL_ERROR, "r%lu: %s: %s", (unsigned long)r->rev, r->path, mr_errtext(e)); ok = FALSE; if (e == WEB_FAILED) break; }
             (*files)++;
         }
         if (rc < 0) { rep_msg(rep, RL_ERROR, GS(MSG_THE_FILE_LIST_IS_DAMAGED), cat); ok = FALSE; }
@@ -155,6 +189,7 @@ BOOL ms_verify(const char *master, ULONG rev, Report *rep)
     char path[AB_PATHLEN];
     ULONG n;
     BOOL ok;
+    if (!web_catalog(master, rev, rep)) return FALSE;
     ms_catpath(master, rev, path, sizeof(path));
     ok = ms_check(master, path, 0, rep, &n);
     if (ok) rep_msg(rep, RL_INFO, GS(MSG_REVISION_IS_GOOD_FILES_CHECKED), (unsigned long)rev, (unsigned long)n);
@@ -283,7 +318,7 @@ static void value(const char *text, const char *key, char *out, ULONG size)
 
 static void sub(const char *master, const char *a, const char *b, char *buf, ULONG size)
 {
-    ab_join(buf, size, master, a);
+    ab_join(buf, size, web_root(master), a);
     if (b) { ab_join(buf, size, buf, b); ab_strlcat(buf, ".txt", size); }
 }
 
@@ -349,6 +384,7 @@ BOOL ms_each(const char *master, RevFn fn, void *ud, Report *rep)
 {
     LONG cur = ms_current(master, rep), r;
     if (cur < 0) return FALSE;
+    if (web_is(master)) return pk_read(master, NULL, NULL, fn, ud) > 0;
     for (r = 1; r <= cur; r++) {
         char path[AB_PATHLEN], text[600], m[32], d[24], c[300], n[AB_STAMPLEN + 8];
         ms_catpath(master, (ULONG)r, path, sizeof(path));

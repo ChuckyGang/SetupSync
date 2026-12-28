@@ -127,6 +127,7 @@ void ss_open(Sync *s, Pick *p, const char *sys, const char *data, Machine *m, BO
     s->splitmb = 2047;
     s->today = m->today;
     plat_now(&s->now);
+    web_at(s->data);
     ss_rules(m, deploy);
     if (plat_volinfo(sys, vol, sizeof(vol), &dos, &bs)) p->oldffs = (dos & 0xFFFFFF00UL) == 0x444F5300UL && (dos & 0xFF) <= 5;
 }
@@ -280,10 +281,18 @@ BOOL ss_prepare(Sync *s, BOOL full, ScanStats *st)
         if (!plat_exists(s->master)) { rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_FIND_THE_MASTER), s->master); return FALSE; }
         s->cur = 0;
     } else {
+        if (web_is(s->master)) {
+            if (!web_refresh(s->master, FALSE, s->rep)) return FALSE;
+            ss_rules_package(s->master);
+        }
         s->cur = ms_current(s->master, s->rep);
         if (s->cur < 0 || !ms_id(s->master, s->id, s->rep)) return FALSE;
     }
     outs_free();
+    {
+        LONG r = s->target ? s->target : s->cur;
+        if (r >= 1 && r <= s->cur && !web_catalog(s->master, (ULONG)r, s->rep)) return FALSE;
+    }
     if (s->target) {
         s->latest = s->cur;
         ms_catpath(s->master, (ULONG)s->target, s->cat, AB_PATHLEN);
@@ -684,7 +693,7 @@ static BOOL stage(Build *b, const SRec *m)
     f = pf_open(b->full, PF_WRITE);
     e = f ? mr_extract(&b->mr, m, f, b->s->rep) : VR_WRITE;
     if (f) pf_close(f);
-    if (e) { rep_msg(b->s->rep, RL_ERROR, "%s: %s", m->path, vr_errtext(e)); return FALSE; }
+    if (e) { rep_msg(b->s->rep, RL_ERROR, "%s: %s", m->path, mr_errtext(e)); return FALSE; }
     if (!plat_setmeta(b->full, m->prot, m->comment, date_of(b, m), 0, 0) || !plat_examine(b->full, &pi) || pi.size != m->size) {
         plat_errtext(plat_ioerr(), t, sizeof(t));
         rep_msg(b->s->rep, RL_ERROR, "%s: %s", m->path, t);
@@ -695,6 +704,15 @@ static BOOL stage(Build *b, const SRec *m)
     b->r2->date = pi.date;
     ab_strlcpy(b->r2->comment, pi.comment, sizeof(b->r2->comment));
     b->r2->rev = 0; b->r2->vol = 0; b->r2->off = 0;
+    return TRUE;
+}
+
+/* What upd_fn will take from the master, so that it can be asked for in one go. */
+static BOOL need_fn(void *ud, const Diff *d)
+{
+    LONG act = ss_act_update(((Build *)ud)->p, d);
+    if ((act == ACT_TAKE || act == ACT_BOTH) && d->master && d->master->type == REC_FILE &&
+        !(d->scan && act == ACT_TAKE && d->scan->type == REC_FILE && same_data(d->scan, d->master))) web_plan(d->master);
     return TRUE;
 }
 
@@ -824,7 +842,7 @@ BOOL ss_update(Sync *s, const Pick *p, LONG *failed)
     if (!good) rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_START_WRITING_TO), dir);
     else {
         ab_join(z, AB_PATHLEN, dir, "text.new");
-        good = tx_commit(s, p, z, &b->count) && ss_walk(s, upd_fn, b) && !b->fail;
+        good = tx_commit(s, p, z, &b->count) && (!web_is(s->master) || ss_walk(s, need_fn, b)) && ss_walk(s, upd_fn, b) && !b->fail;
     }
     if (good) { text_ops(b); good = !b->fail; }
     if (good) {

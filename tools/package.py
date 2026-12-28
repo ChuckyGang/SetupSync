@@ -8,6 +8,7 @@ then keep up to date from a web server or a directory. They can only fetch.
     package.py mydisk.cfg release [REV]   make the next release and upload it
     package.py mydisk.cfg upload          upload what is made already
     package.py mydisk.cfg lha [FILE]      the whole package as one archive
+    package.py mydisk.cfg link [DIR]      a small drawer that only knows the address
     package.py mydisk.cfg check           read back everything that was made
     package.py mydisk.cfg list            the releases
 
@@ -344,6 +345,8 @@ class Settings:
             raise Stop('%s: the address must be like http://host/directory/, without a login in it' % path)
         if self.address and not self.address.endswith('/'):
             self.address += '/'
+        if len(self.address) > 250:
+            raise Stop('%s: the address is too long' % path)
         try:
             '\n'.join([self.name, self.address] + self.ignore).encode('latin-1')
         except UnicodeError:
@@ -750,6 +753,19 @@ def lha(cfg, out):
     print('%s, %s' % (out, size(os.path.getsize(out))))
 
 
+def link(cfg, out):
+    """A drawer with a small Package file that only says where the real one is."""
+    if not cfg.address:
+        raise Stop('"address" is not set')
+    out = os.path.abspath(out or cfg.name)
+    file = os.path.join(out, 'Package')
+    if os.path.exists(file) and b'\nRelease=' in open(file, 'rb').read():
+        raise Stop('%s is a real disk package' % out)
+    os.makedirs(out, exist_ok=True)
+    write_file(file, ('SetupSync package 1\nName=%s\nAddress=%s\nEnd\n' % (cfg.name, cfg.address)).encode('latin-1'))
+    print('%s: give this drawer to the users, it is their "Disk package"' % out)
+
+
 # ----------------------------------------------------------------------- main
 
 def size(n):
@@ -800,7 +816,7 @@ def main():
         return
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage=argparse.SUPPRESS)
     p.add_argument('settings')
-    p.add_argument('command', choices=['preview', 'release', 'upload', 'lha', 'check', 'list'])
+    p.add_argument('command', choices=['preview', 'release', 'upload', 'lha', 'link', 'check', 'list'])
     p.add_argument('what', nargs='?')
     p.add_argument('-m', dest='message')
     p.add_argument('--yes', action='store_true')
@@ -808,7 +824,7 @@ def main():
     p.add_argument('--all', action='store_true')
     a = p.parse_args()
     cfg = Settings(a.settings)
-    if a.what and (a.command not in ('preview', 'release', 'lha') or (a.command != 'lha' and not re.fullmatch('[1-9][0-9]{0,5}', a.what))):
+    if a.what and (a.command not in ('preview', 'release', 'lha', 'link') or (a.command not in ('lha', 'link') and not re.fullmatch('[1-9][0-9]{0,5}', a.what))):
         raise Stop('What is "%s"?' % a.what)
     if a.command in ('preview', 'release'):
         release(cfg, a)
@@ -816,6 +832,8 @@ def main():
         upload(cfg)
     elif a.command == 'lha':
         lha(cfg, a.what)
+    elif a.command == 'link':
+        link(cfg, a.what)
     else:
         pkg = Package(cfg.build)
         if not pkg.last:

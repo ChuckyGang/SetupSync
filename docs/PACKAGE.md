@@ -1,7 +1,7 @@
 # Disk packages
 
-**Being built.** The script works, and SetupSync installs a package and updates from it when it
-is in a directory. Fetching it from a web server is not in the program yet.
+SetupSync installs a package and updates from it over HTTP or from a directory. New in 0.4; a
+login on the web server is not supported yet.
 
 A disk package is a whole bootable disk that you give to others, and that they can keep up to
 date. It goes one way: you publish, they fetch. Your own machines keep using the master as
@@ -46,6 +46,20 @@ package is the unpacked archive, or a drawer on a share: the one with the file `
 SetupSync needs no settings for that on the system it is started from. In the Shell:
 
     SetupSync DEPLOY TO=DH1: MASTER=Share:Packages/MyDisk
+    SetupSync DEPLOY TO=DH1: MASTER=http://www.example.com/a-long-secret-name/
+
+Nobody wants to type a long address on an Amiga. `package.py mydisk.cfg link` makes a small
+drawer that only knows the address: pack it with SetupSync, and the users pick that drawer as
+their *Disk package*. It can also be picked as *Master* in *Settings*, to let a disk that was
+installed from a drawer get its updates from the web. If a whole package is installed from a
+drawer, SetupSync asks where its updates come from.
+
+**From the web** nothing big is stored on the way: the data goes from the connection straight to
+the partition it is for, and only what is needed is asked for. Only `Package` and one file list
+are kept, in `S/SetupSync/Web`. If the connection breaks, SetupSync goes on where it stopped; if
+the server stays away, nothing is changed. The Amiga needs a TCP/IP stack (bsdsocket.library),
+the server only files over plain `http://`. Everything has a checksum, but that is against
+damage: HTTP does not hide or protect what is sent.
 
 On the new disk everything is set up already, and *Update* fetches what is new. Publish, Ground
 and Master are grey there, *Roll back* only changes this machine, and nothing is ever written to

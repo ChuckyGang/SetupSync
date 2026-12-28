@@ -1,9 +1,9 @@
 # SetupSync on Linux: the same engine, on directories.  Amiga protection bits
 # and comments are kept in extended attributes (see plat_host.c).
 COMMON = util report pattern bio archive clib
-CORE   = sscat rules scan compare master state hold apply sync lines cli build
+CORE   = sscat rules scan compare master state hold apply sync lines web cli build
 SRCS   = $(addprefix ../src/common/,$(addsuffix .c,$(COMMON))) $(addprefix ../src/,$(addsuffix .c,$(CORE))) \
-         plat_host.c plat_ss_host.c host_locale.c amiga_shim.c host_rdargs.c host_main.c
+         plat_host.c plat_ss_host.c net_host.c host_locale.c amiga_shim.c host_rdargs.c host_main.c
 CFLAGS = -O2 -g -Wall -Wno-pointer-sign -Wno-format -Wno-format-security -Wno-stringop-truncation \
          -Wno-builtin-declaration-mismatch -DAMIBACKUP_HOST=1 -I . -I inc -I ../src -I ../src/common $(EXTRA)
 STRINGS = ../src/setupsync_strings.h

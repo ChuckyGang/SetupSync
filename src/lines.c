@@ -579,7 +579,7 @@ BOOL tx_plan(Sync *s, BOOL update)
                 e = o ? mr_extract(&mr, &f->rec, o, s->rep) : VR_WRITE;
                 if (o) pf_close(o);
                 if (e || !read_text(p, &f->m)) {
-                    rep_msg(s->rep, RL_ERROR, "%s: %s", f->rec.path, e ? vr_errtext(e) : GS(MSG_NOT_A_TEXT));
+                    rep_msg(s->rep, RL_ERROR, "%s: %s", f->rec.path, e ? mr_errtext(e) : GS(MSG_NOT_A_TEXT));
                     plat_delete(p);
                     mr_free(&mr);
                     return FALSE;
