@@ -42,10 +42,10 @@ build = ~/packages/mydisk
 
 # Where the users fetch it, http://. Leave it empty for a package that is
 # only given away as an archive.
-address = http://www.example.com/a-long-secret-name/
+address = http://www.example.com/disks/a-long-secret-name/
 
 # Where rsync puts it: user@host:/directory, or a directory on this computer.
-upload = user@www.example.com:/var/www/html/a-long-secret-name
+upload = user@www.example.com:/var/www/html/disks/a-long-secret-name
 
 # SetupSync for the Amiga, for "starter". Empty: the one beside package.py.
 program =

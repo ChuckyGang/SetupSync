@@ -24,8 +24,8 @@ together.
 
 ## What you need
 
-* **A master with a ground install**, made with SetupSync on an Amiga, on a disk or share that
-  the Linux computer can read. It is only read.
+* **An Amiga with the disk you want to give away**, real or emulated, and SetupSync.
+* **A share** that the Amiga can write to and the Linux computer can read, for the master.
 * **A Linux computer** with Python 3.8 or newer, Tk for the window, and rsync 3.2.3 or newer. On Debian,
   Ubuntu and Mint:
 
@@ -35,18 +35,28 @@ together.
   address must not be redirected to it. To upload you need SSH and that rsync there too, or a directory of
   it that is mounted on your computer. No program of ours runs on the server.
 
+## The whole way
+
+| Step | Where | How often |
+|---|---|---|
+| 1. A directory for all packages | server | once |
+| 2. The login | server | once, then a line for each new user |
+| 3. The disk and its master | Amiga | for every new package |
+| 4. The project | Linux | for every new package |
+| 5. Publish | Amiga, then Linux | for every release |
+| 6. Try it | Amiga | for every new package |
+| 7. A new user | Linux | for every user |
+
+**For another package start at step 3.** Nothing has to be changed on the server.
+
 ## 1. The directory on the server
 
-Make a long random name on your own computer. It is the first lock: who does not know it cannot
-find the disk.
-
-    openssl rand -hex 16
-
-On the server, with that name instead of `a-long-secret-name` and your own user instead of `me`:
+One directory for all your packages. Each package gets a directory with a long random name in it;
+the first upload makes that. On the server, with your own user instead of `me`:
 
     sudo apt install rsync
-    sudo mkdir -p /var/www/html/disks/a-long-secret-name
-    sudo chown me /var/www/html/disks/a-long-secret-name
+    sudo mkdir -p /var/www/html/disks
+    sudo chown me /var/www/html/disks
 
 `publish.py` uploads with your SSH key and cannot ask for a password. If you have not set that
 up, do it once on your own computer:
@@ -71,20 +81,14 @@ For Apache, on the server. `htpasswd` asks for the password of the user:
     sudo htpasswd -c /etc/apache2/disks.users ann
 
 Copy `apache-example.conf` to the server as `/etc/apache2/conf-available/disks.conf`, change the
-directory in it, and turn it on:
+directory in it if yours is another one, and turn it on:
 
     sudo a2enconf disks
     sudo apache2ctl configtest
     sudo systemctl reload apache2
 
-Go on only if `configtest` says `Syntax OK`. Then try it from your own computer:
-
-    curl -I http://www.example.com/disks/a-long-secret-name/Package
-    curl -I -u ann http://www.example.com/disks/a-long-secret-name/Package
-
-The first must say `401`. The second asks for the password, and says `404` before your first
-release and `200` after it. (`301` or `302` to `https://`: the server sends everybody there, make
-an exception for this directory.)
+Go on only if `configtest` says `Syntax OK`. It holds for all packages in that directory, also
+later ones. You can try it after the first release (step 6).
 
 Later:
 
@@ -92,7 +96,7 @@ Later:
 |---|---|
 | Add a user, or a new password | `sudo htpasswd /etc/apache2/disks.users bob` |
 | Take a user out | `sudo htpasswd -D /etc/apache2/disks.users bob` |
-| Who fetched something, and when | `sudo grep a-long-secret-name /var/log/apache2/access.log` |
+| Who fetched something, and when | `sudo grep /disks/ /var/log/apache2/access.log` |
 
 **`-c` makes a new, empty file: only use it the first time.** Changes to the users need no
 reload. The name is the third word of every line in the log. Your site may have a log of its own
@@ -100,7 +104,7 @@ in that directory.
 
 Another web server works too, if it can ask for a login the same way (HTTP Basic). Without a
 login, leave out this step, but turn off directory listings (`Options -Indexes`), also in the
-directory above, or the secret name can be read there. Do not put the name in `robots.txt`:
+directory above, or the secret names can be read there. Do not put the name in `robots.txt`:
 everybody can read that.
 
 SetupSync asks for the name and password when the server wants them, and again when the server no
@@ -109,19 +113,36 @@ kept in `S/SetupSync/Login` of that disk (unless "Save on this disk" is unticked
 the address they were given for, and never published. *Login...* in *Settings* changes or removes
 them.
 
-## 3. Your project
+## 3. The disk and its master
+
+1. Make the disk on the Amiga: AmigaOS and everything the users shall have. Take out what is only
+   yours: passwords, keys, network settings, private files. A copy of another disk is fine.
+2. Make a **new, empty drawer** on the share, one for every package, such as
+   `Share:SetupSync/MyDisk`. Never use the master of your own machines or of another package.
+3. Start SetupSync on that disk. In **Settings**: a name, and the new drawer as **Master**. If the
+   disk is a copy that was synced before, its old master is still there: change it.
+4. In the same window, under *Do NOT sync these*, untick every group whose changes shall reach the
+   users later. Leave **Whole startup files** ticked. Press **Save**.
+5. Press **Ground...** and go on: the whole disk is copied to the master as revision 1.
+
+Is **Ground...** grey? Then this master has a ground install already: look at the drawer you chose.
+
+## 4. The project
 
     python3 publish.py
 
-**Project > New...** asks where to keep the settings file, and then for:
+**Project > New...** asks where to keep the settings file, one for every package, and then for:
 
 | | |
 |---|---|
 | Name | what the users see |
-| Master | the drawer of the master, as this computer sees it |
-| Make the package in | a directory of its own. **Keep it and have a backup of it:** the next release builds on it |
+| Master | the drawer from step 3, as this computer sees it |
+| Make the package in | a new directory of its own. **Keep it and have a backup of it:** the next release builds on it |
 | Web address | `http://www.example.com/disks/a-long-secret-name/` |
 | Upload with rsync to | `me@www.example.com:/var/www/html/disks/a-long-secret-name`, or a directory on this computer |
+
+Write your own server and directories, and then press **New secret name**: it puts the same random
+name at the end of both. It is the first lock: who does not know it cannot find the disk.
 
 The lists below are explained under *The lists*. Keep the settings file to yourself: it holds the
 address. There is no password in it.
@@ -129,9 +150,10 @@ address. There is no password in it.
 **Project > Icon on the desktop** makes an icon that opens this project directly. If your desktop
 asks, choose *Allow launching* or *Trust*. If you move the scripts, make the icon again.
 
-## 4. Publish
+## 5. Publish
 
-1. On the Amiga: **Publish** in SetupSync, as often as you like. That only goes to your master.
+1. On the Amiga: **Publish...** in SetupSync, as often as you like. That only goes to your master.
+   (Not before the first release: the ground install is enough.)
 2. Open the icon on the desktop. The window reads the master and shows what is new for the users.
 3. Look at it, above all under *LOOK AT THESE*: files that are often private, and texts that seem
    to hold a password. It cannot find everything. What must not be given away goes under *Never
@@ -145,7 +167,21 @@ leaves it out. If an upload fails, the users still have the old release;
 With a login on the server the window says that the upload could not be checked over the web.
 That is normal.
 
-## 5. A new user
+## 6. Try it
+
+The first time, before anybody else gets it:
+
+    curl -I http://www.example.com/disks/a-long-secret-name/Package
+    curl -I -u ann http://www.example.com/disks/a-long-secret-name/Package
+
+The first must say `401`, the second asks for the password and says `200`. If the first says
+`200`, there is no login: look at step 2. (`301` or `302` to `https://`: the server sends
+everybody there, make an exception for this directory.)
+
+Then install it like a user: make the archive of step 7, unpack it on an Amiga, follow its ReadMe
+with an empty partition, and start from the new disk. **Update...** there must find nothing new.
+
+## 7. A new user
 
 **Package > Archive for a new user...** makes a small LhA archive with SetupSync, a ReadMe that
 says what to do, and a drawer that knows the address. Send it with a login of their own (step 2).
