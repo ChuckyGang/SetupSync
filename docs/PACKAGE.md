@@ -100,7 +100,7 @@ fetch the disk, and plain HTTP can be read on the way.
 
 The long secret address is enough to keep strangers out. With a login you also see who uses the
 package, and can stop one user without a new address for the others. It is a simple lock: plain
-HTTP does not hide the password on the way, and it is readable on the Amiga's disk. Use one that
+HTTP does not hide the password on the way, and it is only scrambled on the Amiga's disk. Use one that
 is used nowhere else.
 
 For Apache, in the configuration of the site:

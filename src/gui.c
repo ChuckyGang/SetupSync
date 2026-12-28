@@ -457,7 +457,8 @@ static BOOL master_there(struct Window *w, const char *path)
     return FALSE;
 }
 
-/* The login for a disk package.  keep NULL: from Settings, where no name = no login. */
+/* The login for a disk package.  keep NULL: from Settings, where no name = no login.  The password
+ * that is there is never shown: an empty field leaves it as it is. */
 static BOOL login_window(const char *text, char *user, char *pass, BOOL *keep)
 {
     struct Gui *g = gui;
@@ -485,7 +486,7 @@ static BOOL login_window(const char *text, char *user, char *pass, BOOL *keep)
         ng.ng_LeftEdge = (WORD)(e->bor_l + pad + lw); ng.ng_TopEdge = (WORD)y;
         ng.ng_Width = (WORD)(ww - e->bor_l - e->bor_r - 2 * pad - lw); ng.ng_Height = rh;
         prev = str[i] = mk(prev, &ng, STRING_KIND, GS(i ? MSG_PASSWORD : MSG_NAME), (UWORD)(FID_USER + i), PLACETEXT_LEFT,
-                           GTST_String, (IPTR)v[i], GTST_MaxChars, WEB_LOGIN - 1);
+                           GTST_String, (IPTR)(i ? "" : v[i]), GTST_MaxChars, WEB_LOGIN - 1);
         y += rh + pad;
     }
     if (keep) {
@@ -515,7 +516,10 @@ static BOOL login_window(const char *text, char *user, char *pass, BOOL *keep)
             else if (cls == IDCMP_GADGETUP && gad->GadgetID == FID_CANCEL) done = TRUE;
             else if (cls == IDCMP_GADGETUP && gad->GadgetID == FID_USER) { if (code != 9) ActivateGadget(str[1], w, NULL); }      /* Tab does it itself */
             else if (cls == IDCMP_GADGETUP && (gad->GadgetID == FID_OK || (gad->GadgetID == FID_PASS && code != 9))) {          /* also Return in the password */
-                for (i = 0; i < 2; i++) ab_strlcpy(v[i], (const char *)((struct StringInfo *)str[i]->SpecialInfo)->Buffer, WEB_LOGIN);
+                for (i = 0; i < 2; i++) {
+                    const char *b = (const char *)((struct StringInfo *)str[i]->SpecialInfo)->Buffer;
+                    if (!i || keep || *b) ab_strlcpy(v[i], b, WEB_LOGIN);
+                }
                 ab_trim(user);
                 if ((user[0] || !keep) && !ab_strchr(user, ':')) ok = done = TRUE;
                 if (done && keep) *keep = (tick->Flags & GFLG_SELECTED) != 0;

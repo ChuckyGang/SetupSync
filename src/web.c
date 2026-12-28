@@ -103,6 +103,33 @@ void web_close(void)
 /* ---- the login ------------------------------------------------------------- */
 BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again, BOOL *keep);
 
+static const char c64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static void to64(const char *in, char *t)                 /* t: 4 for every 3 begun, and the 0 */
+{
+    ULONG n = strlen(in), i;
+    for (i = 0; i < n; i += 3) {
+        ULONG v = (ULONG)(UBYTE)in[i] << 16;
+        if (i + 1 < n) v |= (ULONG)(UBYTE)in[i + 1] << 8;
+        if (i + 2 < n) v |= (UBYTE)in[i + 2];
+        *t++ = c64[v >> 18]; *t++ = c64[(v >> 12) & 63];
+        *t++ = i + 1 < n ? c64[(v >> 6) & 63] : '='; *t++ = i + 2 < n ? c64[v & 63] : '=';
+    }
+    *t = 0;
+}
+
+static void from64(const char *in, char *t, ULONG size)
+{
+    ULONG v = 0, bits = 0, n = 0;
+    const char *p;
+    for (; *in && (p = ab_strchr(c64, *in)) != NULL; in++) {
+        v = (v << 6) | (ULONG)(p - c64);
+        bits += 6;
+        if (bits >= 8) { bits -= 8; if (n + 1 < size) t[n++] = (char)(v >> bits); v &= (1UL << bits) - 1; }
+    }
+    t[n] = 0;
+}
+
 static void login_path(char *p, ULONG size)               /* beside "Web" */
 {
     ab_strlcpy(p, W.root, size);
@@ -132,7 +159,8 @@ static void login_load(void)
         if ((n = ab_strchr(l, '\n')) != NULL) *n++ = 0;
         if (!ab_strnicmp(l, "For=", 4)) mine = !strcmp(l + 4, want);
         else if (!ab_strnicmp(l, "User=", 5)) ab_strlcpy(user, l + 5, sizeof(user));
-        else if (!ab_strnicmp(l, "Password=", 9)) ab_strlcpy(pass, l + 9, sizeof(pass));
+        else if (!ab_strnicmp(l, "Password=", 9)) ab_strlcpy(pass, l + 9, sizeof(pass));       /* written by hand */
+        else if (!ab_strnicmp(l, "Scrambled=", 10)) from64(l + 10, pass, sizeof(pass));
     }
     mem_free(t);
     if (!mine || !user[0]) return;
@@ -142,14 +170,15 @@ static void login_load(void)
 
 static BOOL login_save(void)
 {
-    char p[AB_PATHLEN], t[640];
+    char p[AB_PATHLEN], t[640], s[WEB_LOGIN * 4 / 3 + 8];
     PFile *f;
     BOOL ok;
     login_path(p, sizeof(p));
     pl_mkparent(p);
+    to64(W.pass, s);                                         /* only so that nobody reads it in passing */
     snprintf(t, sizeof(t), "For=");
     login_for(t + 4, sizeof(t) - 4);
-    snprintf(t + strlen(t), sizeof(t) - strlen(t), "\nUser=%s\nPassword=%s\n", W.user, W.pass);
+    snprintf(t + strlen(t), sizeof(t) - strlen(t), "\nUser=%s\nScrambled=%s\n", W.user, s);
     f = pf_open(p, PF_WRITE);
     ok = f && pf_write(f, t, (LONG)strlen(t)) == (LONG)strlen(t);
     if (f) pf_close(f);
@@ -176,21 +205,13 @@ static BOOL login_good(const char *user, const char *pass)
 /* "Authorization: Basic ..." for the request. */
 static void login_line(char *t, ULONG size)
 {
-    static const char c[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     char in[2 * WEB_LOGIN + 2];
-    ULONG n, i, l = strlen(t);
-    memset(in, 0, sizeof(in));
+    ULONG l = strlen(t);
     snprintf(in, sizeof(in), "%s:%s", W.user, W.pass);
-    n = strlen(in);
-    if (l + 30 + (n + 2) / 3 * 4 > size) return;
+    if (l + 30 + (strlen(in) + 2) / 3 * 4 > size) return;
     strcpy(t + l, "Authorization: Basic ");
-    l += 21;
-    for (i = 0; i < n; i += 3) {
-        ULONG v = ((ULONG)(UBYTE)in[i] << 16) | ((ULONG)(UBYTE)in[i + 1] << 8) | (UBYTE)in[i + 2];
-        t[l++] = c[v >> 18]; t[l++] = c[(v >> 12) & 63];
-        t[l++] = i + 1 < n ? c[(v >> 6) & 63] : '='; t[l++] = i + 2 < n ? c[v & 63] : '=';
-    }
-    strcpy(t + l, "\r\n");
+    to64(in, t + l + 21);
+    ab_strlcat(t, "\r\n", size);
 }
 
 /* The server wants one, or another one. */

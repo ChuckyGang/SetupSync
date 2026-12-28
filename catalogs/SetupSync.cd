@@ -1447,7 +1447,7 @@ MSG_LOGIN_DOTS
 Login...
 ;
 MSG_THE_SAVED_LOGIN
-Saved on this disk. Without a name: no login.
+No name: no login. No password: it stays as it is.
 ;
 MSG_CANNOT_SAVE_THE_LOGIN
 Cannot save the login on this disk.

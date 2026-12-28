@@ -72,8 +72,9 @@ def webtest():
     Real.users = ('ann:pw 1', 'bob:x\xe4:y'); put('t3/Work/d1/f05', 'login'); ss('t3', 'PUBLISH', 'YES', master='nas3'); tool('release', '--yes', cfg='cw'); want = tree('t3')
     assert 'needs a name and password' in w('w2', 'UPDATE', 'YES', url='', ok=(10,)) and not has('w2/S/SetupSync/Login')
     w('w2', 'UPDATE', 'YES', 'USER=ann', 'PASSWORD=pw 1', url=''); assert all(len(x) == 3 and x[2] == 'ann:pw 1' for x in Real.log) and get('w2/Work/d1/f05') == b'login'
-    w('w2', 'UPDATE', 'YES', url=''); assert Real.log[-1][2] == 'ann:pw 1' and b'User=ann\nPassword=pw 1\n' in get('w2/S/SetupSync/Login')
+    w('w2', 'UPDATE', 'YES', url=''); assert Real.log[-1][2] == 'ann:pw 1' and b'User=ann\nScrambled=cHcgMQ==\n' in get('w2/S/SetupSync/Login'); put('w2/S/SetupSync/Login', get('w2/S/SetupSync/Login').replace(b'Scrambled=cHcgMQ==', b'Password=pw 1')); w('w2', 'UPDATE', 'YES', url='')
     os.makedirs(W + '/w4'); out = w('w4', 'DEPLOY', 'YES', say='bob\nwrong\nbob\nx\xe4:y\n', SS_ASK='1'); assert 'does not accept' in out and tree('w4') == want and b'User=bob' in get('w4/S/SetupSync/Login'), out
+    w('w4', 'UPDATE', 'YES', url=''); assert Real.log[-1][2] == 'bob:x\xe4:y'
     Real.users = ('ann:new',); assert 'needs a name' in w('w2', 'UPDATE', 'YES', url='', ok=(10,)); w('w2', 'SETUP', 'USER=ann', 'PASSWORD=new', url=''); w('w2', 'UPDATE', 'YES', url='')
     w('w2', 'STATUS', url=RURL + 'other/', ok=(10,)); assert Real.log[0][0] == '/other/Package' and 'ann' not in str(Real.log)                  # not to another address
     for a in (('USER=x',), ('PASSWORD=x',), ('USER=a:b', 'PASSWORD=c')): w('w2', 'SETUP', *a, url='', ok=(10,))

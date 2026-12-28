@@ -289,11 +289,12 @@ gui(f1, gad(HISTORY), gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', ga
 gui(fr, gad(SETTINGS), 'set 203 ' + lk, gad(207), 'expect settings are saved'); assert 'Master=' + URL in get(fr + '/S/SetupSync/Machine')
 Quiet.want = b'ann:secret'; f4 = W + '/f4'; os.makedirs(f4); USER, PASS = 213, 214
 out = gui(f1, gad(UPDATE), 'expect Name and password', shot('web_login'), gad(208), 'expect needs a name', 'gad OK'); assert not os.path.exists(f1 + '/S/SetupSync/Login')
-gui(f1, gad(UPDATE), 'expect Name and password', 'set 213 ann', 'set 214 bad', 'expect Name and password', shot('web_wrong'), 'set 214 secret', 'expect This comes from the master', gad(DONE), 'expect revision 2', 'gad OK'); assert 'Password=secret' in get(f1 + '/S/SetupSync/Login')
+gui(f1, gad(UPDATE), 'expect Name and password', 'set 213 ann', 'set 214 bad', 'expect Name and password', shot('web_wrong'), 'set 214 secret', 'expect This comes from the master', gad(DONE), 'expect revision 2', 'gad OK'); assert 'Scrambled=c2VjcmV0\n' in get(f1 + '/S/SetupSync/Login')
 gui(f1, gad(UPDATE), 'expect othing to fetch', 'gad OK'); gui(f1, gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', gad(DONE), 'expect revision 1')
 gui(q, gad(DPK), 'set 200 ' + f4, 'set 203 ' + lk, gad(207), 'expect Name and password', 'set 213 ann', 'set 214 secret', 'expect installed on the new', gad(DONE), 'expect is ready', 'gad OK'); assert 'User=ann' in get(f4 + '/S/SetupSync/Login') and not os.path.exists(q + '/S')
 KEEP, LOGIN = 215, 216; LF = f1 + '/S/SetupSync/Login'
-gui(f1, gad(SETTINGS), gad(LOGIN), 'expect Name and password', shot('web_settings'), 'set 213 bob', 'set 214 other', gad(208), 'dump'); assert 'User=bob\nPassword=other' in get(LF)
+gui(f1, gad(SETTINGS), gad(LOGIN), 'expect Name and password', shot('web_settings'), 'set 213 bob', 'set 214 other', gad(208), 'dump'); assert 'User=bob\nScrambled=b3RoZXI=\n' in get(LF)
+out = gui(f1, gad(SETTINGS), gad(LOGIN), 'dump', 'set 213 ann', gad(207), gad(208)); assert 'other' not in out and 'User=ann\nScrambled=b3RoZXI=\n' in get(LF)
 gui(f1, gad(SETTINGS), gad(LOGIN), 'set 213 ', gad(207), gad(208)); assert not os.path.exists(LF)
 gui(f1, gad(UPDATE), 'expect Name and password', gad(KEEP), 'set 213 ann', 'set 214 secret', 'expect This comes from the master', gad(405), gad(CHECK), 'expect to fetch'); assert not os.path.exists(LF)          # once, for as long as it runs
 gui(f1, gad(UPDATE), 'expect Name and password', gad(208), 'gad OK')
