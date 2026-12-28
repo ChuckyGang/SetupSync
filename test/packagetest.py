@@ -89,6 +89,13 @@ def webtest():
     # Publishing to it is refused; the drawer with the address; a package from a drawer says where the web is.
     assert 'disk package' in w('w2', 'PUBLISH', 'YES', url='', ok=(10,)); tool('link', W + '/lk', cfg='cw'); assert b'Release' not in get('lk/Package'); tool('link', W + '/bw', ok=False, cfg='cw')
     os.makedirs(W + '/w5'); w('w5', 'DEPLOY', 'YES', url=W + '/lk'); assert tree('w5') == tree('t3') and ('Master=' + RURL).encode() in get('w5/S/SetupSync/Machine')
+    # What a new user gets: with SetupSync for the Amiga, nothing else will do.
+    put('prog', b'\0\0\3\xf3 $VER: SetupSync 0.4 (1.1.2027)' + b'x' * 999); put('old', b'\0\0\3\xf3 $VER: SetupSync 0.3 (1.1.2027)')
+    for bad in ('nothing', 'old', 'cw'): cfg('cv', master=W + '/nas3', build=W + '/bw', address=RURL + 'bw/', name='Web Disk', program=W + '/' + bad); tool('starter', ok=False, cfg='cv')
+    cfg('cv', master=W + '/nas3', build=W + '/bw', address=RURL + 'bw/', name='Web Disk', program=W + '/prog'); tool('starter', W + '/start.lha', cfg='cv')
+    if shutil.which('lha'):
+        os.makedirs(W + '/st'); subprocess.run(['lha', 'xqw=' + W + '/st', W + '/start.lha'], check=True, capture_output=True); I = 'st/Web Disk-Install/'; assert get(I + 'SetupSync') == get('prog') and b'"Web Disk-Web"' in get(I + 'ReadMe')
+        os.makedirs(W + '/w8'); w('w8', 'DEPLOY', 'YES', url=W + '/' + I + 'Web Disk-Web'); assert tree('w8') == tree('t3')
     os.makedirs(W + '/w6'); assert 'From the web' in w('w6', 'DEPLOY', 'YES', url=W + '/bw') and not Real.log; w('w6', 'SETUP', url=W + '/lk'); assert 'revision 4   Master: revision 4' in w('w6', 'STATUS', url='')
 
 def put(p, data, comment=None, prot=None):

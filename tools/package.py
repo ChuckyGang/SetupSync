@@ -9,6 +9,7 @@ then keep up to date from a web server or a directory. They can only fetch.
     package.py mydisk.cfg upload          upload what is made already
     package.py mydisk.cfg lha [FILE]      the whole package as one archive
     package.py mydisk.cfg link [DIR]      a small drawer that only knows the address
+    package.py mydisk.cfg starter [FILE]  an archive for a new user: SetupSync and that drawer
     package.py mydisk.cfg check           read back everything that was made
     package.py mydisk.cfg list            the releases
 
@@ -45,6 +46,9 @@ address = http://www.example.com/a-long-secret-name/
 # Where rsync puts it: user@host:/directory, or a directory on this computer.
 upload = user@www.example.com:/var/www/html/a-long-secret-name
 
+# SetupSync for the Amiga, for "starter". Empty: out/SetupSync beside this script's drawer.
+program =
+
 # Never part of the package. Paths or AmigaDOS patterns, one per line, indented.
 exclude =
 #    Tools/Private
@@ -67,6 +71,7 @@ clock = ask
 split = 8
 """
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 FILE, DIR = 1, 2
 STARTER, OUT = 2, 4                      # record flags
 GROUPS = 'Screenmodes RTG AHI Network CPU Drives Printer Look Language Icons'.split()       # src/rules.c
@@ -323,7 +328,7 @@ class Settings:
             s = c['package']
         except (OSError, UnicodeError, configparser.Error, KeyError) as e:
             raise Stop('Cannot use the settings %s: %s' % (path, e))
-        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'skip', 'clock', 'split'}
+        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'skip', 'clock', 'split', 'program'}
         if set(s) - known:
             raise Stop('%s: unknown setting: %s' % (path, ', '.join(sorted(set(s) - known))))
 
@@ -339,6 +344,7 @@ class Settings:
         self.address = s.get('address', '').strip()
         self.upload = s.get('upload', '').strip()
         self.master, self.build = place('master'), place('build')
+        self.program = os.path.abspath(os.path.expanduser(s.get('program', '').strip() or os.path.join(HERE, '..', 'out', 'SetupSync')))
         self.exclude = [pattern(x) for x in lines('exclude')]
         self.ignore = lines('ignore')
         if len(self.ignore) > 64 or any(len(x) >= 160 or '\t' in x for x in self.ignore):
@@ -771,15 +777,20 @@ def lha(cfg, out):
     pkg = Package(cfg.build)
     if not pkg.last:
         raise Stop('There is no release yet')
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'support'))
+    archive(out or '%s-%d.lha' % (cfg.name.replace(' ', ''), pkg.last),
+            [(cfg.name + '/' + x, os.path.join(cfg.build, x)) for x in package_files(pkg)], True)
+
+
+def archive(out, files, store):
+    sys.path.insert(0, os.path.join(HERE, '..', 'support'))
     try:
         import make_lha
     except ImportError:
         raise Stop('support/make_lha.py of SetupSync is needed for this')
-    out = os.path.abspath(out or '%s-%d.lha' % (cfg.name.replace(' ', ''), pkg.last))
+    out = os.path.abspath(out)
     tmp = out + '.tmp'
     try:
-        make_lha.create(tmp, [(cfg.name + '/' + x, os.path.join(cfg.build, x)) for x in package_files(pkg)], store=True)
+        make_lha.create(tmp, files, store=store)
         os.replace(tmp, out)
     finally:
         if os.path.exists(tmp):
@@ -787,7 +798,59 @@ def lha(cfg, out):
     print('%s, %s' % (out, size(os.path.getsize(out))))
 
 
-def link(cfg, out):
+README = """\
+%(name)s
+%(line)s
+
+%(name)s is a whole Amiga disk. SetupSync installs it on an empty partition
+from the network, and later brings what is new.
+
+You need: an Amiga that runs, with a TCP/IP stack that is online, and an
+empty, formatted partition for the new disk.
+
+ 1. Start SetupSync. If it asks for settings first, press "Deploy disk
+    package..." in that window, else "Deploy disk..." in the main window.
+ 2. Install to:    the empty partition.
+    Disk package:  Pick..., and choose the drawer "%(drawer)s" that is
+    beside this text.
+ 3. Go on... If you are asked for a name and password, use the ones you got.
+ 4. When it is ready, make the partition bootable (HDToolBox or a tool like
+    it) and start from it.
+
+To get what is new later: start SetupSync on the new disk and press Update...
+What you changed yourself is never replaced without asking. "Never touch..."
+in Settings is for files that updates should leave alone.
+
+Please do not pass on the address or your password.
+"""
+
+
+def starter(cfg, out):
+    """All that a new user needs. A login is not in it: everybody has their own."""
+    if not os.path.isfile(cfg.program):
+        raise Stop('SetupSync for the Amiga is not at %s. See "program" in the settings' % cfg.program)
+    with open(cfg.program, 'rb') as f:
+        data = f.read()
+    m = re.search(rb'\$VER: SetupSync ([0-9.]+)', data)
+    if data[:4] != b'\0\0\3\xf3' or not m:
+        raise Stop('%s is not SetupSync for the Amiga' % cfg.program)
+    if tuple(int(x) for x in m[1].split(b'.') if x) < (0, 4):
+        raise Stop('%s is SetupSync %s, but disk packages need 0.4' % (cfg.program, m[1].decode()))
+    if not Package(cfg.build).last:
+        raise Stop('There is no release yet')
+    top, drawer = cfg.name + '-Install', cfg.name + '-Web'
+    with tempfile.TemporaryDirectory() as t:
+        link(cfg, os.path.join(t, drawer), quiet=True)
+        write_file(os.path.join(t, 'ReadMe'), (README % dict(name=cfg.name, line='=' * len(cfg.name), drawer=drawer)).encode('latin-1'))
+        files = [(top + '/ReadMe', os.path.join(t, 'ReadMe')), (top + '/SetupSync', cfg.program)]
+        if os.path.isfile(cfg.program + '.info'):
+            files.append((top + '/SetupSync.info', cfg.program + '.info'))
+        files.append(('%s/%s/Package' % (top, drawer), os.path.join(t, drawer, 'Package')))
+        archive(out or top.replace(' ', '') + '.lha', files, False)
+    print('SetupSync %s and the address. Give every user a login of their own beside it.' % m[1].decode())
+
+
+def link(cfg, out, quiet=False):
     """A drawer with a small Package file that only says where the real one is."""
     if not cfg.address:
         raise Stop('"address" is not set')
@@ -797,7 +860,8 @@ def link(cfg, out):
         raise Stop('%s is a real disk package' % out)
     os.makedirs(out, exist_ok=True)
     write_file(file, ('SetupSync package 1\nName=%s\nAddress=%s\nEnd\n' % (cfg.name, cfg.address)).encode('latin-1'))
-    print('%s: give this drawer to the users, it is their "Disk package"' % out)
+    if not quiet:
+        print('%s: give this drawer to the users, it is their "Disk package"' % out)
 
 
 # ----------------------------------------------------------------------- main
@@ -850,7 +914,7 @@ def main():
         return
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage=argparse.SUPPRESS)
     p.add_argument('settings')
-    p.add_argument('command', choices=['preview', 'release', 'upload', 'lha', 'link', 'check', 'list'])
+    p.add_argument('command', choices=['preview', 'release', 'upload', 'lha', 'link', 'starter', 'check', 'list'])
     p.add_argument('what', nargs='?')
     p.add_argument('-m', dest='message')
     p.add_argument('--yes', action='store_true')
@@ -858,7 +922,7 @@ def main():
     p.add_argument('--all', action='store_true')
     a = p.parse_args()
     cfg = Settings(a.settings)
-    if a.what and (a.command not in ('preview', 'release', 'lha', 'link') or (a.command not in ('lha', 'link') and not re.fullmatch('[1-9][0-9]{0,5}', a.what))):
+    if a.what and (a.command not in ('preview', 'release', 'lha', 'link', 'starter') or (a.command not in ('lha', 'link', 'starter') and not re.fullmatch('[1-9][0-9]{0,5}', a.what))):
         raise Stop('What is "%s"?' % a.what)
     if a.command in ('preview', 'release'):
         release(cfg, a)
@@ -868,6 +932,8 @@ def main():
         lha(cfg, a.what)
     elif a.command == 'link':
         link(cfg, a.what)
+    elif a.command == 'starter':
+        starter(cfg, a.what)
     else:
         pkg = Package(cfg.build)
         if not pkg.last:

@@ -47,6 +47,10 @@ SetupSync needs no settings for that on the system it is started from. In the Sh
     SetupSync DEPLOY TO=DH1: MASTER=Share:Packages/MyDisk
     SetupSync DEPLOY TO=DH1: MASTER=http://www.example.com/a-long-secret-name/
 
+`package.py mydisk.cfg starter` makes the archive to give to a new user: SetupSync, a ReadMe that
+says what to do, and a small drawer with the address. The archive holds the secret address, but
+no login.
+
 Nobody wants to type a long address on an Amiga. `package.py mydisk.cfg link` makes a small
 drawer that only knows the address: pack it with SetupSync, and the users pick that drawer as
 their *Disk package*. It can also be picked as *Master* in *Settings*, to let a disk that was
