@@ -610,7 +610,7 @@ BOOL tx_plan(Sync *s, BOOL update)
             memset(&h, 0, sizeof(h));                      /* the first text on the master, or here */
             h.file = i; h.whole = TRUE;
             h.bn = update ? f->m.n : f->l.n;
-            h.kind = update ? LK_ASK : LK_CHANGE;
+            h.kind = update && !ss_from_package() ? LK_ASK : LK_CHANGE;      /* in a package it is news: nobody has another one */
             if (h.bn) { describe(&h, NULL, update ? &f->m : &f->l); add(&h); }
             continue;
         }
@@ -655,7 +655,7 @@ BOOL tx_info(LONG i, LineInfo *f)
     f->file = files[h->file].path;
     f->label = h->label; f->what = h->what;
     f->kind = h->kind; f->whole = h->whole;
-    f->first = h->whole ? upd : !files[h->file].state || (files[h->file].first & (upd ? FI_IN : FI_OUT));
+    f->first = h->whole ? h->kind == LK_ASK : !files[h->file].state || (files[h->file].first & (upd ? FI_IN : FI_OUT));
     f->nold = h->whole ? 0 : h->an; f->nnew = h->bn;
     f->canblock = !h->whole && h->kind != LK_INFO && (upd ? h->del : h->bn) > 0;
     return !h->already;

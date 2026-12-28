@@ -280,6 +280,8 @@ LONG ss_mode(const char *path)
     return MODE_SYNC;
 }
 
+BOOL ss_from_package(void) { return from_pk; }
+
 void ss_rules_package(const char *master)
 {
     npk = 0;

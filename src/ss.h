@@ -89,6 +89,7 @@ typedef struct {
 #define CK_PACKAGE 0              /* as the package says */
 #define CK_IGNORE  1
 #define CK_ASK     2
+BOOL  ss_from_package(void);                  /* this system only fetches */
 void  ss_rules_package(const char *master);    /* read its ignore list again */
 void  mc_init(Machine *m);
 void  mc_package(Machine *m);                  /* a new disk from m->master: what it syncs is the package's choice */

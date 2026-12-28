@@ -251,6 +251,16 @@ try:
     # A damaged master is found before anything is written.
     put('t/C/Dir', 'dir 10 dir 10'); ss('t', 'PUBLISH', 'YES', 'MANYDELETES'); v = [x for x in sorted(os.listdir(W + '/nas/Revs')) if '-F' in x][-1]; b = bytearray(get('nas/Revs/' + v)); b[b.index(b'dir 10')] ^= 1; open(W + '/nas/Revs/' + v, 'wb').write(b); build = files('build', ('-',))
     assert 'checksum' in tool('release', '--yes', ok=False) and files('build', ('-',)) == build
+    # A startup file that is new in the package comes with the update; an own one there is asked about, a deleted one stays away.
+    for d in ('n1', 'n2'): os.makedirs(W + '/' + d)
+    put('ns/C/x', 'x'); put('ns/Libs/version.library', '$VER: version 45.1 (1.1.2005)'); put('ns/S/Startup-Sequence', 'Echo one\n'); os.makedirs(W + '/nn'); cfg('cn', master=W + '/nn', build=W + '/bn', upload='', address='')
+    def ss(*x): p = subprocess.run([BIN, *x], capture_output=True, stdin=subprocess.DEVNULL); assert p.returncode < 20, p.stdout; return p.stdout.decode('latin-1')
+    ss('PUBLISH', 'GROUND', 'YES', 'SYS=' + W + '/ns', 'MASTER=' + W + '/nn', 'MACHINE=S'); tool('release', '--yes', cfg='cn')
+    for d in ('n1', 'n2'): ss('DEPLOY', 'YES', 'TO=' + W + '/' + d, 'MASTER=' + W + '/bn')
+    put('ns/S/User-Startup', 'Echo user\n'); ss('PUBLISH', 'YES', 'SYS=' + W + '/ns'); tool('release', '--yes', cfg='cn'); put('n2/S/User-Startup', 'Echo mine\n')
+    for d in ('n1', 'n2'): ss('UPDATE', 'YES', 'SYS=' + W + '/' + d)
+    assert get('n1/S/User-Startup') == b'Echo user\n' and get('n2/S/User-Startup') == b'Echo mine\n'
+    os.remove(W + '/n1/S/User-Startup'); put('ns/S/User-Startup', 'Echo user\nEcho more\n'); ss('PUBLISH', 'YES', 'SYS=' + W + '/ns'); tool('release', '--yes', cfg='cn'); ss('UPDATE', 'YES', 'SYS=' + W + '/n1'); assert not os.path.exists(W + '/n1/S/User-Startup')
     # The example settings can be read.
     open(W + '/ex', 'wb').write(subprocess.check_output([sys.executable, TOOL, 'example'])); assert 'Cannot read the master' in tool('preview', ok=False, cfg='ex')
     print('ok   package')
