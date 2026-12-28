@@ -573,7 +573,8 @@ class Plan:
     def startup(self, recs):
         """The master has a startup file as it was at the ground install, and apart from
         it its lines now. A new disk gets the file and then what changed since that
-        revision; here both are in the same release, so the file must have the lines."""
+        revision; here both are in the same release, so the file must have the lines.
+        One that came after the ground install has only lines: they are the file."""
         now = {upper(real(r.path)): r for r in recs
                if real(r.path) != r.path and r.type == FILE and not r.flags & OUT and not self.cfg.excluded(r.path)}
         v, out = Volumes(self.cfg.master), []
@@ -590,6 +591,17 @@ class Plan:
                         r.size, r.crc, r.date = len(body), zlib.crc32(body), t.date
                         self.made[r.path, r.size, r.crc] = body
                 out.append(r)
+            have = {upper(r.path) for r in recs}
+            for key, t in now.items():
+                if key not in have:
+                    r = t.copy()
+                    r.path, r.flags = real(t.path), t.flags | STARTER
+                    if r.size:
+                        body = v.entry(t)[1]
+                        if body is None:
+                            raise Stop('%s is XPK packed on the master, so a new disk cannot get it' % r.path)
+                        self.made[r.path, r.size, r.crc] = body
+                    out.append(r)
         finally:
             v.close()
         return out

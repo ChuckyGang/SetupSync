@@ -261,6 +261,10 @@ try:
     for d in ('n1', 'n2'): ss('UPDATE', 'YES', 'SYS=' + W + '/' + d)
     assert get('n1/S/User-Startup') == b'Echo user\n' and get('n2/S/User-Startup') == b'Echo mine\n'
     os.remove(W + '/n1/S/User-Startup'); put('ns/S/User-Startup', 'Echo user\nEcho more\n'); ss('PUBLISH', 'YES', 'SYS=' + W + '/ns'); tool('release', '--yes', cfg='cn'); ss('UPDATE', 'YES', 'SYS=' + W + '/n1'); assert not os.path.exists(W + '/n1/S/User-Startup')
+    # A disk installed now has it too, and nothing to fetch; the next change of it comes.
+    os.makedirs(W + '/n3'); ss('DEPLOY', 'YES', 'TO=' + W + '/n3', 'MASTER=' + W + '/bn'); assert get('n3/S/User-Startup') == b'Echo user\nEcho more\n' and 'Nothing to change' in ss('UPDATE', 'YES', 'SYS=' + W + '/n3')
+    put('ns/S/User-Startup', 'Echo user\nEcho last\n'); ss('PUBLISH', 'YES', 'SYS=' + W + '/ns'); tool('release', '--yes', cfg='cn'); ss('UPDATE', 'YES', 'SYS=' + W + '/n3'); assert get('n3/S/User-Startup') == b'Echo user\nEcho last\n'
+    os.makedirs(W + '/n4'); ss('DEPLOY', 'YES', 'TO=' + W + '/n4', 'MASTER=' + W + '/bn'); assert get('n4/S/User-Startup') == b'Echo user\nEcho last\n'
     # The example settings can be read.
     open(W + '/ex', 'wb').write(subprocess.check_output([sys.executable, TOOL, 'example'])); assert 'Cannot read the master' in tool('preview', ok=False, cfg='ex')
     print('ok   package')
