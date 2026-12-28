@@ -20,7 +20,7 @@ REV is a revision of the master, normally the newest. The master is only read.
 Needs Python 3.8, and rsync for uploading. The web server needs nothing but the
 files. See docs/PACKAGE.md; the files are described in docs/FORMAT.md.
 """
-import argparse, configparser, datetime, difflib, os, re, secrets, shutil, struct, subprocess, sys, tempfile, zlib
+import argparse, configparser, datetime, difflib, os, re, secrets, shutil, struct, subprocess, sys, tempfile, urllib.error, urllib.request, zlib
 
 EXAMPLE = """\
 # Settings of one disk package, for tools/package.py of SetupSync.
@@ -665,6 +665,33 @@ def rsync(*args):
         raise Stop('rsync is not installed')
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None                                       # an Amiga cannot follow one to https
+
+
+def check_web(cfg, files):
+    """Can the users really fetch it?"""
+    web = urllib.request.build_opener(NoRedirect)
+    try:
+        for x in files:
+            what = x
+            r = urllib.request.Request(cfg.address + x, method='GET' if x == 'Package' else 'HEAD', headers={'Cache-Control': 'no-cache'})
+            with web.open(r, timeout=30) as f:
+                with open(os.path.join(cfg.build, x), 'rb') as mine:
+                    good = f.read() == mine.read() if x == 'Package' else f.headers.get('Content-Length') == str(os.path.getsize(mine.name))
+                if not good:
+                    raise Stop('Uploaded, but %s%s is not the file that was sent. Is "address" the same place as "upload"?' % (cfg.address, x))
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            print('NOTE: the server asks for a login, so this could not be checked over the web.')
+            return
+        raise Stop('Uploaded, but the users cannot fetch %s%s: %s %s' % (cfg.address, what, e.code, e.reason))
+    except OSError as e:
+        raise Stop('Uploaded, but %s cannot be reached from here: %s' % (cfg.address, e))
+    print('Checked: all %d files can be fetched.' % len(files))
+
+
 def upload(cfg):
     pkg = Package(cfg.build)
     if not pkg.last:
@@ -688,6 +715,8 @@ def upload(cfg):
         if p.returncode:
             raise Stop('The upload failed, the old release is still the newest there. "upload" tries again.\n' + p.stderr.strip())
     print('Uploaded: release %d is the newest at %s' % (pkg.last, cfg.address or to))
+    if cfg.address:
+        check_web(cfg, files)
 
 
 def lha(cfg, out):

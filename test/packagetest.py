@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """tools/package.py: a package is read here by the independent reader and by SetupSync itself."""
-import os, shutil, subprocess, sys, tempfile
+import functools, http.server, os, shutil, subprocess, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import ssformat
 BIN = os.path.join(HERE, '..', 'host', 'setupsync'); TOOL = os.path.join(HERE, '..', 'tools', 'package.py')
 W = tempfile.mkdtemp(prefix='sspkg-'); T = [1700000000]
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send_head(self):
+        for start, code in (('/moved/', 301), ('/login/', 401)):
+            if self.path.startswith(start): self.send_response(code); self.send_header('Location', '/x/'); self.end_headers(); return None
+        return super().send_head()
+web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=W + '/www')); threading.Thread(target=web.serve_forever, daemon=True).start()
+URL = 'http://127.0.0.1:%d/' % web.server_port
 
 def put(p, data, comment=None, prot=None):
     p = W + '/' + p; os.makedirs(os.path.dirname(p), exist_ok=True); T[0] += 10
@@ -20,7 +28,7 @@ def tool(*a, ok=True, ask='', cfg='cfg'):
     p = subprocess.run([sys.executable, TOOL, W + '/' + cfg, *a], capture_output=True, input=ask.encode(), cwd=W)
     out = (p.stdout + p.stderr).decode(); assert (p.returncode == 0) == ok and 'Traceback' not in out, out; return out
 def cfg(file='cfg', **k):
-    d = dict(name='Test Disk', master=W + '/nas', build=W + '/build', upload=W + '/www/x', address='http://h/secret', exclude='\n Secret\n #?.key\n S/Own-Startup', ignore='\n Devs/NetInterfaces', split='1')
+    d = dict(name='Test Disk', master=W + '/nas', build=W + '/build', upload=W + '/www/x', address=URL + 'x', exclude='\n Secret\n #?.key\n S/Own-Startup', ignore='\n Devs/NetInterfaces', split='1')
     d.update(k); open(W + '/' + file, 'w').write('[package]\n# a comment\n' + ''.join('%s = %s\n' % x for x in d.items()))
 def files(top, skip=('S/SetupSync',)):
     out = {}
@@ -45,7 +53,7 @@ try:
     assert 'Tools/conf  (holds something' in out and 'NetInterfaces/eth  (usually private' in out and 'hunter2' not in out and 'Prog.key' not in out, out
     out = tool('release', ask='n\n'); assert 'Nothing was made' in out and not has('build')
     tool('release', '--yes', '-m', 'First \xe5'); assert files('build', ('.setupsync',)) == files('www/x', ('-',)) and files('nas', ('-',)) == nas
-    p = get('www/x/Package').decode('latin-1').split('\n'); assert p[0] == 'SetupSync package 1' and p[1] == 'Name=Test Disk' and p[3:5] == ['Address=http://h/secret/', 'Ignore=Devs/NetInterfaces'] and p[5].startswith('Release=1 20') and p[5].endswith(' First \xe5') and p[6:] == ['End', ''], p
+    p = get('www/x/Package').decode('latin-1').split('\n'); assert p[0] == 'SetupSync package 1' and p[1] == 'Name=Test Disk' and p[3:5] == ['Address=' + URL + 'x/', 'Ignore=Devs/NetInterfaces'] and p[5].startswith('Release=1 20') and p[5].endswith(' First \xe5') and p[6:] == ['End', ''], p
     everything = b''.join(files('www', ('-',)).values()); assert not [x for x in (b'KEYDATA', b'private words', b'hidden1', b'Secret', b'Prog.key', b'Own-Startup', W.encode()) if x in everything]
     assert len([x for x in os.listdir(W + '/build/Revs') if '-F.' in x]) == 2                              # split at 1 MB
     for r in cat(1).values():
@@ -96,8 +104,13 @@ try:
     ss('f1', 'UPDATE', 'YES', 'MANYDELETES', master='www/x', ok=(0, 5)); os.makedirs(W + '/f3'); ss('f3', 'DEPLOY', 'YES', master='www/x'); assert has('f1/C/New') and not has('f3/C/New') and 'Nothing is new' in tool('release', '--yes')
 
     # Only the address changed.
-    cfg(exclude='\n Secret\n #?.key\n S/Own-Startup\n C/New', address='http://new/y/'); n = len(os.listdir(W + '/build/Revs')); out = tool('release', '--yes'); assert 'No file is new' in out and b'http://new/y/' in get('www/x/Package') and len(os.listdir(W + '/build/Revs')) == n
+    cfg(exclude='\n Secret\n #?.key\n S/Own-Startup\n C/New', address=URL + './x/'); n = len(os.listdir(W + '/build/Revs')); out = tool('release', '--yes'); assert 'No file is new' in out and b'/./x/' in get('www/x/Package') and len(os.listdir(W + '/build/Revs')) == n
 
+    # Uploaded to one place, fetched from another.
+    old = get('cfg').decode()
+    for a, say in (('nothing/', '404'), ('moved/', '301'), ('login/', 'asks for a login')):
+        open(W + '/c7', 'w').write(old.replace('/./x/', '/' + a)); out = tool('release', '--yes', cfg='c7', ok=a == 'login/'); assert say in out, out
+    assert 'all ' in tool('release', '--yes')
     # The archive.
     tool('lha', W + '/d.lha')
     if shutil.which('lha'):

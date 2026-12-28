@@ -24,7 +24,8 @@ SSH key.
     python3 tools/package.py ~/mydisk.cfg preview
     python3 tools/package.py ~/mydisk.cfg release -m "New SysInfo"
 
-`preview` changes nothing. `release` shows the same, asks, makes the release and uploads it.
+`preview` changes nothing. `release` shows the same, asks, makes the release, uploads it, and
+checks that it can be fetched from the address.
 
 **Publishing is not releasing.** Publish to your master as often as you like. The users only
 get what you release, and nothing of the revisions between.
