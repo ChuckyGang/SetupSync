@@ -405,6 +405,10 @@ static LONG run(SIPTR *a, Report *rep)
         return RETURN_OK;
     }
     if (!s.master) { rep_msg(rep, RL_ERROR, GS(MSG_NO_MASTER_YET_SETUPSYNC_SETUP)); return rc; }
+    if ((a[A_UNLOCK] || a[A_PUBLISH] || a[A_TAKEOUT] || a[A_PUTBACK] || (a[A_ROLLBACK] && a[A_ALL])) && ms_package(s.master)) {
+        rep_msg(rep, RL_ERROR, GS(MSG_THIS_IS_A_DISK_PACKAGE_ONLY), s.master);
+        return rc;
+    }
     if (a[A_UNLOCK]) { ms_recover(s.master, rep); ms_unlock(s.master); return RETURN_OK; }
     if (a[A_HISTORY]) { ms_history(s.master, rep); return RETURN_OK; }
     if (a[A_VERIFY]) {

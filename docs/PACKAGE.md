@@ -1,7 +1,8 @@
 # Disk packages
 
-**Being built: the script below works. Installing a package and updating from it, from a
-directory or a web server, is not in the Amiga program yet.**
+**Being built.** The script works, and SetupSync installs a package and updates from it when it
+is in a directory. Fetching it from a web server is not in the program yet, and neither are the
+name, address and `ignore` list of the package.
 
 A disk package is a whole bootable disk that you give to others, and that they can keep up to
 date. It goes one way: you publish, they fetch. Your own machines keep using the master as
@@ -37,6 +38,13 @@ Other commands: `release 14` (a certain revision of the master), `upload` (after
 upload), `lha` (all of it as one archive, for people without a network), `check`, `list`.
 
 Keep the `build` directory and have a backup of it. The next release builds on it.
+
+## Use one
+
+The unpacked archive, or the package on a share, is used like a master: give its directory in
+*New machine* to install it on an empty partition, and *Update* fetches what is new. SetupSync
+sees that it is a package: Publish, Ground and Master are grey, *Roll back* only changes this
+machine, and nothing is ever written to the package.
 
 ## The two lists
 

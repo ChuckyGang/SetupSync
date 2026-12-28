@@ -173,6 +173,9 @@ BOOL  ss_compare(const char *scan, const char *local, const char *base,
 void  ms_catpath(const char *master, ULONG rev, char *buf, ULONG size);
 /* The current revision, 0 = none yet, -1 = cannot be read. */
 LONG  ms_current(const char *master, Report *rep);
+/* A disk package, from which one only fetches: its last release.  0 = no, a master;
+ * -1 = damaged. */
+LONG  ms_package(const char *master);
 /* Read all data of a revision and check it. */
 BOOL  ms_verify(const char *master, ULONG rev, Report *rep);
 

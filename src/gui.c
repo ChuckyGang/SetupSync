@@ -59,6 +59,7 @@ struct Gui {
     UWORD         *pen;
     char           status[200], info[NINFO][200], sys[256], clock[60];
     BOOL           ground;                  /* it has a ground install    */
+    BOOL           package;                 /* a disk package: fetching only */
     BOOL           only;                    /* not set up, only here to install others */
     BOOL           go_new;                  /* New machine comes next */
     char           from[256];               /* the master for that */
@@ -339,7 +340,7 @@ static void set_buttons(struct Gui *g)
         LONG id = GID_CHECK + i;
         BOOL can = id == GID_SETTINGS || id == GID_ABOUT || (id == GID_SYSTEM && ab_stricmp(g->sys, g->home)) ||
                    (id == GID_NEW && g->only && !linked(g)) ||
-                   (linked(g) && (id == GID_STARTER ? !g->ground : g->known != 0));
+                   (linked(g) && !(g->package && (id == GID_PUBLISH || id == GID_STARTER || id == GID_MASTER)) && (id == GID_STARTER ? !g->ground : g->known != 0));
         can = id == GID_STOP ? g->busy : can && !g->busy;
         tag_set(g->g_btn[i], g->win, GA_Disabled, !can);
     }
@@ -406,8 +407,9 @@ static void look_master(struct Gui *g)
 {
     char id[ID_LEN];
     g->known = -1;
-    g->ground = FALSE;
+    g->ground = g->package = FALSE;
     if (!linked(g)) return;
+    g->package = ms_package(g->m.master) != 0;
     busy(g, TRUE, GS(MSG_LOOKING_AT_THE_MASTER));
     g->known = ms_current(g->m.master, &g->rep);
     if (g->known > 0) g->ground = ms_id(g->m.master, id, &g->rep) && id[0];
@@ -864,7 +866,7 @@ static BOOL work(struct Gui *g, LONG what, const char *sys, Machine *m, BOOL gro
     g->sum[0] = 0;
     g->total_kb = (ULONG)(t.bytes >> 10);
     g->total_n = t.ticked + t.answered;
-    if (what == W_ROLL) {
+    if (what == W_ROLL && !ms_package(s.master)) {
         char n[24];
         LONG a;
         snprintf(n, sizeof(n), "%ld", (long)s.target);

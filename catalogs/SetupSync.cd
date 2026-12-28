@@ -1328,3 +1328,9 @@ Install only
 ;
 MSG_INSTALL_ONLY_THIS_SYSTEM_IS
 Install only: this system is not set up and nothing is saved on it. New machine installs others from a master.
+;
+MSG_THE_DISK_PACKAGE_IS_DAMAGED
+The disk package %s is damaged, or made for a newer SetupSync
+;
+MSG_THIS_IS_A_DISK_PACKAGE_ONLY
+%s is a disk package: you can fetch from it, but not publish to it or change it

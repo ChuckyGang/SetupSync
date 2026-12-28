@@ -31,10 +31,44 @@ static BOOL highest(void *ud, const PInfo *pi)
     return TRUE;
 }
 
+/* A disk package (docs/FORMAT.md) looks like a master, but one only fetches from it.
+ * Its file "Package" says which releases there are: a catalog of a later one is not
+ * finished.  0 = a normal master, -1 = damaged or cannot be read. */
+LONG ms_package(const char *master)
+{
+    char path[AB_PATHLEN], line[40] = "";
+    BFile *b;
+    LONG last = 0, n = 0;
+    ULONG l = 0;
+    BOOL end = FALSE, good = TRUE;
+    ab_join(path, sizeof(path), master, "Package");
+    if (!plat_exists(path)) return 0;
+    b = (BFile *)mem_alloc(sizeof(BFile));
+    if (!b) return -1;
+    if (!bf_open(b, path, PF_READ, 1024)) { mem_free(b); return -1; }
+    for (;;) {
+        char c = (char)bf_g8(b);
+        if (b->err) break;
+        if (c != '\n') { if (l + 1 < sizeof(line)) line[l++] = c; continue; }
+        line[l] = 0; l = 0;
+        if (!n++) good = !strcmp(line, "SetupSync package 1");
+        else if (end) good = FALSE;
+        else if (!strcmp(line, "End")) end = TRUE;
+        else if (!memcmp(line, "Release=", 8)) {
+            if ((LONG)strtoul(line + 8, NULL, 10) == last + 1) last++; else good = FALSE;
+        }
+    }
+    bf_close(b);
+    mem_free(b);
+    return good && end && !l && last ? last : -1;
+}
+
 LONG ms_current(const char *master, Report *rep)
 {
     char dir[AB_PATHLEN];
-    LONG max = 0;
+    LONG max = 0, pkg = ms_package(master);
+    if (pkg > 0) return pkg;
+    if (pkg < 0) { rep_msg(rep, RL_ERROR, GS(MSG_THE_DISK_PACKAGE_IS_DAMAGED), master); return -1; }
     if (!plat_exists(master)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_FIND_THE_MASTER), master); return -1; }
     revsdir(master, dir, sizeof(dir));
     if (plat_exists(dir) && plat_scandir(dir, highest, &max)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_READ), dir); return -1; }
@@ -146,6 +180,7 @@ BOOL ms_lock(const char *master, const char *machine, Report *rep)
     ABDate d;
     PFile *f;
     LONG n;
+    if (ms_package(master)) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_IS_A_DISK_PACKAGE_ONLY), master); return FALSE; }
     lockpath(master, path, sizeof(path));
     if (plat_exists(path)) {
         small_read(path, is, sizeof(is));
@@ -270,6 +305,7 @@ BOOL ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write)
 {
     char path[AB_PATHLEN], text[400], v[24];
     ABDate d;
+    if (ms_package(master)) return TRUE;           /* nothing is written there, and names are nobody's */
     sub(master, "Machines", m->name, path, sizeof(path));
     if (small_read(path, text, sizeof(text)) > 0) {
         value(text, "Id", v, sizeof(v));
@@ -291,7 +327,7 @@ BOOL ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write)
 void ms_forget(const char *master, const Machine *m)
 {
     char path[AB_PATHLEN], text[400], v[24];
-    if (!master[0] || !m->name[0] || !m->id[0]) return;
+    if (!master[0] || !m->name[0] || !m->id[0] || ms_package(master)) return;
     sub(master, "Machines", m->name, path, sizeof(path));
     if (!plat_exists(path) || small_read(path, text, sizeof(text)) <= 0) return;
     value(text, "Id", v, sizeof(v));

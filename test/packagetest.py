@@ -74,6 +74,18 @@ try:
     os.makedirs(W + '/f4'); ss('f4', 'DEPLOY', 'YES', master='late'); assert files('f4') == files('f2')
     assert '0 to fetch' in ss('f4', 'STATUS', master='late') or 'User-Startup' not in ss('f4', 'STATUS', master='late', ok=(0, 5))
 
+    # SetupSync only fetches from it, and writes nothing there.
+    www = files('www', ('-',)); assert not has('www/x/Machines')
+    for c in (('PUBLISH',), ('PUBLISH', 'GROUND'), ('TAKEOUT=C',), ('PUTBACK=C',), ('ROLLBACK=1', 'ALL')): assert 'is a disk package' in ss('f1', *c, 'YES', master='www/x', ok=(10,)), c
+    assert 'is a disk package' in ss('f1', 'UNLOCK', master='www/x', ok=(10,))
+    ss('f1', 'ROLLBACK=1', 'YES', 'MANYDELETES', master='www/x', ok=(0, 5)); assert get('f1/C/Dir') == b'dir' and not has('f1/C/New') and get('f1/Mine') == b'my own'
+    ss('f1', 'UPDATE', 'YES', 'MANYDELETES', master='www/x', ok=(0, 5)); assert get('f1/C/Dir') == b'dir 2' and files('www', ('-',)) == www
+    # A release counts when Package names it, and a cut off or changed Package is refused.
+    shutil.copytree(W + '/www/x', W + '/half'); shutil.copy(W + '/half/Revs/r000002.cat', W + '/half/Revs/r000003.cat'); assert 'aster: revision 2' in ss('f1', 'STATUS', master='half', ok=(0, 5))
+    good = get('half/Package')
+    for b in [good[:n] for n in range(0, len(good), 9)] + [good[:-1], good.replace(b'package 1', b'package 2'), good.replace(b'Release=2', b'Release=3'), good + b'x']:
+        open(W + '/half/Package', 'wb').write(b); assert 'is damaged' in ss('f1', 'UPDATE', 'YES', master='half', ok=(10,)), b
+
     # Back to an old revision costs no data; the master started over is just another release.
     tool('release', '1', '--yes', '--no-upload'); assert not [x for x in os.listdir(W + '/build/Revs') if x.startswith('r000003-F')] and not has('www/x/Revs/r000003.cat')
     ss('t', 'PUBLISH', 'GROUND', 'YES'); tool('release', '--yes')
@@ -89,7 +101,7 @@ try:
     # The archive.
     tool('lha', W + '/d.lha')
     if shutil.which('lha'):
-        os.makedirs(W + '/un'); subprocess.run(['lha', 'xqw=' + W + '/un', W + '/d.lha'], check=True, capture_output=True); assert files('un/Test Disk', ('-',)) == files('www/x', ('Machines',)), os.listdir(W + '/un')
+        os.makedirs(W + '/un'); subprocess.run(['lha', 'xqw=' + W + '/un', W + '/d.lha'], check=True, capture_output=True); assert files('un/Test Disk', ('-',)) == files('www/x', ('-',)), os.listdir(W + '/un')
 
     # What must be refused, and leave everything as it is.
     before = files('build', ('-',)), files('www', ('-',)), files('nas', ('-',))

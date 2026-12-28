@@ -547,6 +547,8 @@ A way to give a whole disk to others (PACKAGE.md; files in FORMAT.md).
 * **One file changes, `Package`, and it goes last**, so nobody sees half a release and
   everything else may be cached.
 * The server only hands out files; the script only reads the master.
-* Still to do in the program: *Deploy disk package...*, fetching only (no Publish, Master or
-  roll back for all, nothing written to the source), the package's ignore list, then HTTP
+* **The program only fetches from a package.** `ms_package()` knows one by its `Package` file;
+  `ms_lock()` refuses it, so nothing that changes a master can start, and no machine is noted
+  there. The current revision is the last one `Package` names.
+* Still to do in the program: *Deploy disk package...*, the package's ignore list, then HTTP
   with an optional login.
