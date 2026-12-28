@@ -252,7 +252,7 @@ MSG_SHALL_THIS_MACHINE_IGNORE_THE
 Shall this machine ignore the %s that are ticked?\n\nIt keeps them for itself: they are not synced\nany more. Nothing is copied.\n\nWhat other machines shall have too: go back,\nuntick it here and send it with Publish.
 ;
 MSG_IGNORE_THEM_BACK_TO_THE_LIST
-Ignore them|Back to the list
+Ignore them|Back to the list|Cancel
 ;
 MSG_TOO_MANY_WHOLE_DRAWERS_AT_ONCE
 Too many whole drawers at once. Nothing was changed
@@ -339,7 +339,7 @@ MSG_ARE_NOT_TICKED_NEW_MACHINES
 %s are not ticked: new machines will not have them.
 ;
 MSG_GO_ON_BACK_TO_THE_LIST
-Go on|Back to the list
+Go on|Back to the list|Cancel
 ;
 MSG_CAREFUL_FILES_AND_DRAWERS_WILL
 CAREFUL: %s files and drawers will be DELETED here.\nIs that right?
@@ -348,7 +348,7 @@ MSG_CAREFUL_FILES_AND_DRAWERS_WILL_2
 CAREFUL: %s files and drawers will be DELETED\non the other machines. Is that right?
 ;
 MSG_DELETE_THEM_BACK_TO_THE_LIST
-Delete them|Back to the list
+Delete them|Back to the list|Cancel
 ;
 MSG_CANNOT_SAVE_WHAT_MUST_NEVER_BE
 Cannot save what must never be touched
@@ -577,13 +577,13 @@ MSG_OLD_DIFFERENCES_IN_THE_STARTUP
 %s old differences in the startup files are left as they are.\n\nMeant to be so: only new changes are shown from now on\nAsk again: they are shown next time too
 ;
 MSG_MEANT_TO_BE_SO_ASK_AGAIN_BACK
-Meant to be so|Ask again|Back to the list
+Meant to be so|Ask again|Back to the list|Cancel
 ;
 MSG_YOU_UNTICKED_ONLY_THIS_TIME
 You unticked %s.\n\nOnly this time: shown again next time\nNever again: this machine never sends, gets or\ndeletes them (Settings, Never touch)
 ;
 MSG_ONLY_THIS_TIME_NEVER_AGAIN_BACK
-Only this time|Never again|Back to the list
+Only this time|Never again|Back to the list|Cancel
 ;
 MSG_CANNOT_BE_REMEMBERED_THE_LIST
 %s cannot be remembered: the list is full, the path too long,\nor the name has pattern characters. Left out only this time.

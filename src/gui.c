@@ -869,12 +869,14 @@ static void create_diff(struct Gui *g)
     if (!t.changes) { rep_msg(&g->rep, RL_INFO, GS(MSG_NOTHING_NEW_ALL_THIS_MACHINE)); ok = TRUE; goto out; }
     for (;;) {
         char n[24];
+        LONG a;
         set_status(g, GS(MSG_LOOK_THROUGH_THE_LIST));
         if (!(go = rv_run(c.rv, &g->e, GS(MSG_WHAT_THIS_MACHINE_HAS_AND_THE), GS(MSG_GO_ON_DOTS), NULL, 0, &g->m, &never))) break;
         rv_totals(c.rv, &t);
         if (!t.ticked) { ui_ask(g->win, GS(MSG_NOTHING_IS_TICKED), "", GS(MSG_OK)); continue; }
         snprintf(n, sizeof(n), "%lu", (unsigned long)t.ticked);
-        if (ui_ask(g->win, GS(MSG_SHALL_THIS_MACHINE_IGNORE_THE), n, GS(MSG_IGNORE_THEM_BACK_TO_THE_LIST))) break;
+        a = ui_ask(g->win, GS(MSG_SHALL_THIS_MACHINE_IGNORE_THE), n, GS(MSG_IGNORE_THEM_BACK_TO_THE_LIST));
+        if (a != 2) { go = a == 1; break; }
     }
     drain(g);
     if (!go) { called_off = TRUE; goto out; }
@@ -971,6 +973,7 @@ static BOOL work(struct Gui *g, LONG what, const char *sys, Machine *m, BOOL gro
         button = what == W_ROLL ? GS(MSG_GO_ON_DOTS) : what == W_DEPLOY ? GS(MSG_INSTALL) : update ? GS(MSG_UPDATE) : GS(MSG_PUBLISH);
         set_status(g, GS(MSG_LOOK_THROUGH_THE_LIST));
         for (;;) {
+            LONG a = 1;                                    /* 1 = go on, 2 = back to the list, 0 = Cancel */
             go = rv_run(c.rv, &g->e, title, button, update ? NULL : comment, sizeof(comment), main_sys ? &g->m : m, &never);
             rv_totals(c.rv, &t);
             if (!go) break;
@@ -978,14 +981,16 @@ static BOOL work(struct Gui *g, LONG what, const char *sys, Machine *m, BOOL gro
             if (what == W_STARTER && t.ticked < t.changes) {
                 char n[24];
                 snprintf(n, sizeof(n), "%lu", (unsigned long)(t.changes - t.ticked));
-                if (!ui_ask(g->win, GS(MSG_ARE_NOT_TICKED_NEW_MACHINES), n, GS(MSG_GO_ON_BACK_TO_THE_LIST))) continue;
+                a = ui_ask(g->win, GS(MSG_ARE_NOT_TICKED_NEW_MACHINES), n, GS(MSG_GO_ON_BACK_TO_THE_LIST));
             }
-            if (ss_mass(t.deletes, c.here)) {
+            if (a == 1 && ss_mass(t.deletes, c.here)) {
                 char n[24];
                 snprintf(n, sizeof(n), "%lu", (unsigned long)t.deletes);
-                if (!ui_ask(g->win, update ? GS(MSG_CAREFUL_FILES_AND_DRAWERS_WILL)
-                                           : GS(MSG_CAREFUL_FILES_AND_DRAWERS_WILL_2), n, GS(MSG_DELETE_THEM_BACK_TO_THE_LIST))) continue;
+                a = ui_ask(g->win, update ? GS(MSG_CAREFUL_FILES_AND_DRAWERS_WILL)
+                                          : GS(MSG_CAREFUL_FILES_AND_DRAWERS_WILL_2), n, GS(MSG_DELETE_THEM_BACK_TO_THE_LIST));
             }
+            if (a == 2) continue;
+            go = a == 1;
             break;
         }
         drain(g);

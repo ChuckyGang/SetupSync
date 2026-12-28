@@ -480,8 +480,8 @@ out:
 
 #define UNTICKED(n) (((n)->flags & (TN_SELF | TN_ON | TN_NEVER)) == TN_SELF && (n)->kind == RK_CHANGE)
 
-/* Differences in startup files from before the first sync that got no answer. */
-static BOOL old_ones(Tree *t, BOOL *never)
+/* Differences in startup files from before the first sync that got no answer.  As unticked(). */
+static LONG old_ones(Tree *t, BOOL *never)
 {
     char s[24];
     TNode *n;
@@ -489,28 +489,29 @@ static BOOL old_ones(Tree *t, BOOL *never)
     LONG a;
 #define OLD(n) ((n)->id > 0 && (n)->first && !((n)->flags & (TN_NEVER | TN_ON)) && (n)->answer == CF_SKIP)
     for (n = t->roots; n; n = step(n, NULL)) if (OLD(n)) c++;
-    if (!c) return TRUE;
+    if (!c) return 1;
     snprintf(s, sizeof(s), "%lu", (unsigned long)c);
     a = ui_ask(t->w, GS(MSG_OLD_DIFFERENCES_IN_THE_STARTUP), s, GS(MSG_MEANT_TO_BE_SO_ASK_AGAIN_BACK));
-    if (!a) return FALSE;
+    if (!a || a == 3) return a ? 0 : -1;
     if (a == 1) for (n = t->roots; n; n = step(n, NULL)) if (OLD(n)) { n->flags |= TN_NEVER; *never = TRUE; }
     count(t);
-    return TRUE;
+    return 1;
 }
 
-/* Before it starts: is what was unticked left out now, or for good?  FALSE = back to the list. */
-static BOOL unticked(Tree *t, BOOL *never)
+/* Before it starts: is what was unticked left out now, or for good?  1 = go on, 0 = back to the
+ * list, -1 = Cancel. */
+static LONG unticked(Tree *t, BOOL *never)
 {
     char s[24];
     TNode *n, *k;
     ULONG c = 0, on = 0, bad = 0;
     LONG a;
     for (n = t->roots; n; n = step(n, NULL)) { if (UNTICKED(n)) c++; if (n->flags & TN_ON) on++; }
-    if (!on && t->text) return TRUE;                 /* nothing to publish: that is said later */
+    if (!on && t->text) return 1;                    /* nothing to publish: that is said later */
     if (!c) return old_ones(t, never);
     snprintf(s, sizeof(s), "%lu", (unsigned long)c);
     a = ui_ask(t->w, GS(MSG_YOU_UNTICKED_ONLY_THIS_TIME), s, GS(MSG_ONLY_THIS_TIME_NEVER_AGAIN_BACK));
-    if (!a) return FALSE;
+    if (!a || a == 3) return a ? 0 : -1;
     if (a == 1) return old_ones(t, never);
     count(t);
     for (n = t->roots; n; n = step(n, NULL)) {
@@ -525,7 +526,8 @@ static BOOL unticked(Tree *t, BOOL *never)
     count(t);
     if (!bad) return old_ones(t, never);
     snprintf(s, sizeof(s), "%lu", (unsigned long)bad);
-    return ui_ask(t->w, GS(MSG_CANNOT_BE_REMEMBERED_THE_LIST), s, GS(MSG_GO_ON_BACK_TO_THE_LIST)) != 0;
+    a = ui_ask(t->w, GS(MSG_CANNOT_BE_REMEMBERED_THE_LIST), s, GS(MSG_GO_ON_BACK_TO_THE_LIST));
+    return a == 1 ? 1 : a ? 0 : -1;
 }
 
 /* ---- the review's data ---------------------------------------------------------- */
@@ -1145,7 +1147,11 @@ static BOOL run(Tree *t, BOOL *never)
                         ab_trim(t->text);
                         if (t->mode == TM_PICK && !t->text[0]) break;
                     }
-                    if (t->mode == TM_REVIEW && !t->plain && !unticked(t, never)) { refresh(t, FALSE); break; }
+                    if (t->mode == TM_REVIEW && !t->plain) {
+                        LONG a = unticked(t, never);
+                        if (!a) { refresh(t, FALSE); break; }
+                        if (a < 0) { done = TRUE; break; }
+                    }
                     ok = done = TRUE;
                     break;
                 }

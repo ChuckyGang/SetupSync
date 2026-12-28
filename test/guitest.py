@@ -87,14 +87,14 @@ undo(b); assert get(b + '/C/Dir') == 'other dir' and not get(b + '/New/two') and
 print('ok   update, both sides, never touch, undo')
 
 # undo with a file changed since
-gui(b, gad(UPDATE), gad(DONE), 'gad Meant to be so', 'expect revision 2'); put(b + '/New/two', 'edited', 1700009000)
+gui(b, gad(UPDATE), gad(DONE), 'gad Cancel', 'expect Called off'); gui(b, gad(UPDATE), gad(DONE), 'gad Meant to be so', 'expect revision 2'); put(b + '/New/two', 'edited', 1700009000)
 undo(b, 'FORCE'); assert get(b + '/New/two') is None
 print('ok   undo of changed files')
 
 # many deletions are asked about again
 for i in range(60): put(a + '/Lots/%02d' % i, 'x')
 gui(a, gad(PUBLISH), gad(DONE), 'expect Published'); shutil.rmtree(a + '/Lots')
-gui(a, gad(PUBLISH), gad(DONE), 'expect CAREFUL', shot('careful'), 'gad Back to the list', gad(CANCEL), 'expect Called off')
+gui(a, gad(PUBLISH), gad(DONE), 'expect CAREFUL', shot('careful'), 'gad Back to the list', gad(CANCEL), 'expect Called off'); gui(a, gad(PUBLISH), gad(DONE), 'expect CAREFUL', 'gad Cancel', 'expect Called off')
 gui(a, gad(PUBLISH), gad(DONE), 'gad Delete them', 'expect Published revision 4'); assert 'Lots/01' not in cat(4)
 print('ok   many deletions')
 
@@ -105,7 +105,7 @@ for m in (d, e):
     put(m + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + m, 'MACHINE=' + m[-1], 'MASTER=' + nas2)
 for f in ('C/warp', 'Warp/1', 'Warp/In/2', 'Tools/good', 'Tools/x(1)'): put(d + '/' + f, 'w')
 assert 'Published revision 1' in cli('PUBLISH', 'YES', 'SYS=' + d)
-out = gui(e, gad(UPDATE), gad(NONE), gad(DONE), 'expect You unticked 7.', 'gad Back to the list', gad(DONE), 'gad Never again', 'expect 1 cannot be remembered', 'gad Go on', 'expect DONE')
+gui(e, gad(UPDATE), gad(NONE), gad(DONE), 'expect You unticked 7.', 'gad Cancel', 'expect Called off'); out = gui(e, gad(UPDATE), gad(NONE), gad(DONE), 'expect You unticked 7.', 'gad Back to the list', gad(DONE), 'gad Never again', 'expect 1 cannot be remembered', 'gad Go on', 'expect DONE')
 t = get(e + '/S/SetupSync/Machine'); assert [l for l in t.split('\n') if l[:6] == 'Never='] == ['Never=C/warp', 'Never=Tools/good', 'Never=Warp'], t
 assert not os.path.exists(e + '/Warp') and get(e + '/C/x') == 'e'
 gui(e, gad(UPDATE), gad(BOTH), 'expect whole list', shot('both_scope'), 'gad Whole list', 'expect WHOLE LIST: 3 files', shot('both_all'), "gad Take the master's", gad(DONE), 'expect DONE')
@@ -159,7 +159,7 @@ print('ok   ground install, new machine, catching up')
 gui(c, gad(DIFF), 'expect Nothing new')
 put(c + '/Devs/Monitors/uaegfx', 'gfx'); put(c + '/P96/Prefs', 'prefs'); put(c + '/P96/In/x', 'x'); put(c + '/Tools/ForAll', 'all'); put(c + '/S/Startup-Sequence', get(c + '/S/Startup-Sequence') + 'P96Mode\nForAll >NIL:\n', 1700060000)
 gui(c, gad(DIFF), shot('diff'), gad(CANCEL), 'expect Called off')
-gui(c, gad(DIFF), key(DOWN, 4), key(SPACE), key(DOWN, 9), key(SPACE), shot('diff_un'), gad(DONE), 'expect Shall this machine ignore the 6', shot('diff_ask'), 'gad Back to the list', gad(DONE), 'gad Ignore them', 'expect This machine ignores', shot('diff_done'))
+gui(c, gad(DIFF), gad(DONE), 'expect Shall this machine ignore', 'gad Cancel', 'expect Called off'); gui(c, gad(DIFF), key(DOWN, 4), key(SPACE), key(DOWN, 9), key(SPACE), shot('diff_un'), gad(DONE), 'expect Shall this machine ignore the 6', shot('diff_ask'), 'gad Back to the list', gad(DONE), 'gad Ignore them', 'expect This machine ignores', shot('diff_done'))
 k = {r['path']: r['flags'] for r in ssformat.catalog(c + '/S/SetupSync/Kits/Ignore pack.cat')[1]}; assert k['P96'] == k['P96/In/x'] == k['Devs/Monitors/uaegfx'] == 0 and 'Tools/ForAll' not in k, k
 assert get(c + '/S/Startup-Sequence').endswith(';NOSYNC\nP96Mode\n;ENDNOSYNC\nForAll >NIL:\n'), get(c + '/S/Startup-Sequence')
 gui(c, gad(CHECK), 'expect 2 to publish, 0 to fetch, 0 settings'); gui(c, gad(PUBLISH), shot('diff_rest'), gad(DONE), 'expect Published revision 3')
