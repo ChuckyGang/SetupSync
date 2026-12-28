@@ -98,6 +98,7 @@ jobs:
         run: |
           ARCHIVE="SetupSync-${{ steps.date.outputs.DATE }}-PROTO.lha"
           make lha LHA="$ARCHIVE"
+          make web-distribution WEBZIP=SetupSync-Web-Distribution.zip
           ls -lh "$ARCHIVE"
       - name: Replace rolling PROTO release
         env:
@@ -107,9 +108,10 @@ jobs:
           git push --delete origin proto 2>/dev/null || true
           gh release create proto \
             --title "SetupSync ${{ steps.date.outputs.DATE }} PROTO" \
-            --notes "Automated prototype build from commit \`${{ github.sha }}\`. Amiga program with icon and manual (LHA), and the Linux command line. Test version: have a backup." \
+            --notes "Automated prototype build from commit \`${{ github.sha }}\`. Amiga program with icon and manual (LHA), the Linux command line, and what you need to give a disk to others over the web (Web-Distribution). Test version: have a backup." \
             --prerelease \
             "SetupSync-${{ steps.date.outputs.DATE }}-PROTO.lha" \
+            "SetupSync-Web-Distribution.zip" \
             "linux-out/setupsync#setupsync-linux-x86_64"
 
       # The rolling "proto" release is replaced on every push; keep a dated
@@ -124,4 +126,5 @@ jobs:
             --notes "Archived prototype build from commit \`${{ github.sha }}\`. The rolling \`proto\` release always has the newest build." \
             --prerelease \
             "SetupSync-${{ steps.date.outputs.DATE }}-PROTO.lha" \
+            "SetupSync-Web-Distribution.zip" \
             "linux-out/setupsync#setupsync-linux-x86_64"

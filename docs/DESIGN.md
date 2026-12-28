@@ -534,7 +534,7 @@ holds over SMB; how fast a first publish of a full installation is.
 
 ## Disk packages
 
-A way to give a whole disk to others (PACKAGE.md; files in FORMAT.md).
+A way to give a whole disk to others (`Web-Distribution/README.md`; files in FORMAT.md).
 
 * **A package looks like a master**, so the engine reads it with the code it has. It is
   repacked, not copied: a master still holds the data of files that were removed later.

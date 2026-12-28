@@ -136,6 +136,25 @@ behind, empty.
 `SetupSync HELP` in a Shell lists the commands: everything can be done there as well.
 `SetupSync UNDO` takes back the last thing SetupSync did on this machine.
 
+## Disk packages
+
+A disk package is a whole bootable disk that somebody gives to others, over the web or as an
+archive. The users only fetch: nothing goes back.
+
+**To use one:** start SetupSync and press **Deploy disk...** (or **Deploy disk package...** in the
+first Settings window). Pick an empty partition, and as *Disk package* the drawer you were given.
+If the server wants a name and password, SetupSync asks. Make the partition bootable and start
+from it. After that **Update** fetches what is new.
+
+**To make one** you need a Linux computer and a web server. The scripts, a window to publish with
+and the instructions, also for passwords on the server, are not in this archive. Download them on
+the Linux computer:
+
+    https://github.com/ChuckyGang/SetupSync/releases/download/proto/SetupSync-Web-Distribution.zip
+
+or look at the drawer `Web-Distribution` on https://github.com/ChuckyGang/SetupSync. Start with
+the `README.md` in it.
+
 ## Coming from V0.2
 
 Install packs are gone. On a machine that has one its files stay, and are still not synced.

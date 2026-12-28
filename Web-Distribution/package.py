@@ -20,12 +20,13 @@ then keep up to date from a web server or a directory. They can only fetch.
 
 REV is a revision of the master, normally the newest. The master is only read.
 Needs Python 3.8, and rsync for uploading. The web server needs nothing but the
-files. See docs/PACKAGE.md; the files are described in docs/FORMAT.md.
+files and SSH with rsync. See README.md; the files of a package are described in
+docs/FORMAT.md of SetupSync. publish.py is a window for this.
 """
 import argparse, configparser, datetime, difflib, os, re, secrets, shutil, struct, subprocess, sys, tempfile, urllib.error, urllib.request, zlib
 
 EXAMPLE = """\
-# Settings of one disk package, for tools/package.py of SetupSync.
+# Settings of one disk package, for package.py of SetupSync.
 # A comment starts with # and a space.
 # Keep this file to yourself: it holds the address of the package.
 [package]
@@ -46,7 +47,7 @@ address = http://www.example.com/a-long-secret-name/
 # Where rsync puts it: user@host:/directory, or a directory on this computer.
 upload = user@www.example.com:/var/www/html/a-long-secret-name
 
-# SetupSync for the Amiga, for "starter". Empty: out/SetupSync beside this script's drawer.
+# SetupSync for the Amiga, for "starter". Empty: the one beside package.py.
 program =
 
 # Never part of the package. Paths or AmigaDOS patterns, one per line, indented.
@@ -344,7 +345,8 @@ class Settings:
         self.address = s.get('address', '').strip()
         self.upload = s.get('upload', '').strip()
         self.master, self.build = place('master'), place('build')
-        self.program = os.path.abspath(os.path.expanduser(s.get('program', '').strip() or os.path.join(HERE, '..', 'out', 'SetupSync')))
+        self.program = os.path.abspath(os.path.expanduser(s.get('program', '').strip() or next(
+            (x for x in (os.path.join(HERE, 'SetupSync'), os.path.join(HERE, '..', 'out', 'SetupSync')) if os.path.isfile(x)), os.path.join(HERE, 'SetupSync'))))
         self.exclude = [pattern(x) for x in lines('exclude')]
         self.ignore = lines('ignore')
         if len(self.ignore) > 64 or any(len(x) >= 160 or '\t' in x for x in self.ignore):
@@ -782,11 +784,10 @@ def lha(cfg, out):
 
 
 def archive(out, files, store):
-    sys.path.insert(0, os.path.join(HERE, '..', 'support'))
     try:
         import make_lha
     except ImportError:
-        raise Stop('support/make_lha.py of SetupSync is needed for this')
+        raise Stop('make_lha.py is needed for this, it belongs beside package.py')
     out = os.path.abspath(out)
     tmp = out + '.tmp'
     try:

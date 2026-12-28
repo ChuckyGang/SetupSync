@@ -379,7 +379,7 @@ BOOL ms_machine(const char *master, const Machine *m, ULONG rev, BOOL write)
     ab_datestr(&d, v, sizeof(v));
     snprintf(text, sizeof(text), "Id=%s\nDescription=%s\nRevision=%lu\nSeen=%s\nSkip=", m->id, m->desc, (unsigned long)rev, v);
     for (i = 0; ss_groups[i].name; i++) if (!(m->share & (1UL << i))) { ab_strlcat(text, ss_groups[i].name, sizeof(text)); ab_strlcat(text, " ", sizeof(text)); }
-    ab_strlcat(text, "\n", sizeof(text));              /* tools/package.py looks at it */
+    ab_strlcat(text, "\n", sizeof(text));              /* Web-Distribution/package.py looks at it */
     {
         char dir[AB_PATHLEN];
         sub(master, "Machines", NULL, dir, sizeof(dir));

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""tools/package.py: a package is read here by the independent reader and by SetupSync itself."""
+"""Web-Distribution/package.py: a package is read here by the independent reader and by SetupSync itself."""
 import base64, functools, http.server, os, shutil, subprocess, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import ssformat
-BIN = os.path.join(HERE, '..', 'host', 'setupsync'); TOOL = os.path.join(HERE, '..', 'tools', 'package.py')
+BIN = os.path.join(HERE, '..', 'host', 'setupsync'); TOOL = os.path.join(HERE, '..', 'Web-Distribution', 'package.py')
 W = tempfile.mkdtemp(prefix='sspkg-'); T = [1700000000]
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass

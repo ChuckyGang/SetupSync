@@ -106,7 +106,7 @@ install packs there. What V0.2 saved of them on the master, `Kits/<name>`, is no
 
 ## Disk packages
 
-Made by `tools/package.py` from a master. A package has the files of a master (`Master`,
+Made by `Web-Distribution/package.py` from a master. A package has the files of a master (`Master`,
 `Revs/Ground`, `Revs/rNNNNNN.cat`, `.txt` and `-F.NNN`), but its own numbers: *releases*, from
 1 without gaps, and its own id in `Revs/Ground`, which stays the same even if the master is
 started over. There is no `Lock`, `Machines` or `Rules`. The machine name in catalogs and `.txt`

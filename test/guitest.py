@@ -243,7 +243,7 @@ assert 'Install only' not in gui(y, gad(SETTINGS), 'dump', gad(208))
 print('ok   small screens, other system, wipe, install only')
 
 # a disk package: installed from a system that is not set up, then only fetched from
-def pack(): p = subprocess.run([sys.executable, '-B', HERE + '/../tools/package.py', W + '/pk.cfg', 'release', '--yes', '-m', 'x'], capture_output=True); assert p.returncode == 0, p.stderr
+def pack(): p = subprocess.run([sys.executable, '-B', HERE + '/../Web-Distribution/package.py', W + '/pk.cfg', 'release', '--yes', '-m', 'x'], capture_output=True); assert p.returncode == 0, p.stderr
 src, pn, pk, fr, em = W + '/src', W + '/pn', W + '/pk', W + '/friend', W + '/empty'; [os.makedirs(x) for x in (pn, fr, em)]
 put(src + '/C/x', 'x'); put(src + '/Tools/own', 'one'); put(src + '/S/Startup-Sequence', 'boot\n'); put(src + '/Libs/version.library', b'version 45.1 (1.1.2005)')
 cli('SETUP', 'SYS=' + src, 'MACHINE=Src', 'MASTER=' + pn); cli('PUBLISH', 'GROUND', 'YES', 'SYS=' + src)
@@ -275,7 +275,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=W)); threading.Thread(target=web.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/pw/' % web.server_port
 pw, lk = W + '/pw', W + '/link'; open(W + '/pk.cfg', 'w').write('[package]\nname = Web Disk\nmaster = %s\nbuild = %s\naddress = %s\nclock = ignore\n' % (pn, pw, URL)); pack()
-subprocess.run([sys.executable, '-B', HERE + '/../tools/package.py', W + '/pk.cfg', 'link', lk], check=True, capture_output=True)
+subprocess.run([sys.executable, '-B', HERE + '/../Web-Distribution/package.py', W + '/pk.cfg', 'link', lk], check=True, capture_output=True)
 f1, f2, f3 = W + '/f1', W + '/f2', W + '/f3'; [os.makedirs(x) for x in (f1, f2, f3)]
 def dep(to, src, *more): return gui(q, gad(DPK), 'set 200 ' + to, 'set 203 ' + src, gad(207), 'expect installed on the new', gad(DONE), 'expect is ready', 'gad OK', *more)
 out = gui(q, gad(DPK), 'set 200 ' + f1, 'set 203 https://a/b', gad(207), 'expect not an address', 'gad OK', 'set 203 ' + URL + 'none', gad(207), 'expect is not there', 'gad OK'); assert os.listdir(f1) == ['S']

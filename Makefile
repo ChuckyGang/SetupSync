@@ -89,7 +89,7 @@ CD_FILE   := catalogs/SetupSync.cd
 STRINGS_H := src/setupsync_strings.h
 GENCAT    := support/gencat.py
 
-.PHONY: all clean icon FORCE amiga linux test strings catalog-template catalog catalog-check lha
+.PHONY: all clean icon FORCE amiga linux test strings catalog-template catalog catalog-check lha web-distribution
 
 amiga: all
 linux:
@@ -132,7 +132,7 @@ catalog-check:
 LHA ?= out/SetupSync.lha
 lha:
 	@python3 $(GENCAT) ct $(CD_FILE) obj/SetupSync.ct yourlanguage
-	@python3 support/make_lha.py $(LHA) \
+	@python3 Web-Distribution/make_lha.py $(LHA) \
 	    SetupSync/SetupSync:$(program) \
 	    SetupSync/SetupSync.info:$(program).info \
 	    SetupSync/README.md:README.md \
@@ -143,6 +143,16 @@ lha:
 	    SetupSync/Catalogs/README.txt:catalogs/README.txt \
 	    SetupSync/support/gencat.py:support/gencat.py
 
+# What somebody needs who gives a disk to others: the scripts, and the program for new users.
+WEBZIP ?= out/SetupSync-Web-Distribution.zip
+WEBDIR = obj/web/SetupSync-Web-Distribution
+web-distribution:
+	@rm -rf obj/web $(WEBZIP)
+	@mkdir -p $(WEBDIR)
+	@cp Web-Distribution/*.py Web-Distribution/README.md Web-Distribution/apache-example.conf LICENSE $(program) $(program).info $(WEBDIR)/
+	@cd obj/web && zip -qrX $(abspath $(WEBZIP)) SetupSync-Web-Distribution
+	@echo "Created $(WEBZIP)"
+
 # Tests on Linux (docs/DESIGN.md 13); amigatest runs the Amiga program under vamos.
 test: linux
 	gcc -g -w -DAMIBACKUP_HOST=1 -Ihost -Ihost/inc -Isrc -Isrc/common -o obj/modetest test/modetest.c src/sscat.c src/compare.c host/host_locale.c \
@@ -150,6 +160,7 @@ test: linux
 	cd obj && ./modetest
 	python3 test/enginetest.py
 	python3 test/packagetest.py
+	python3 test/publishtest.py
 	python3 test/sharedtest.py
 amigatest: all linux
 	python3 test/amigatest.py

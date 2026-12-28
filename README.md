@@ -20,6 +20,9 @@ used on emulated Amigas and has only been tried a little on a real one.
   update and roll back.
 * **Download:** click **Releases** on the
   [project page](https://github.com/ChuckyGang/SetupSync), then **Assets**.
+* **Give a whole disk to others** over the web, with updates: see *Disk packages* in the
+  manual. What the publisher needs is not in the LhA archive, but in
+  [Web-Distribution](https://github.com/ChuckyGang/SetupSync/tree/main/Web-Distribution).
 * **Problems:** please open an issue there. Never attach your master directory: it
   holds your whole system, network passwords included.
 * **Translations** are welcome: see `catalogs/README.txt`.
