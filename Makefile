@@ -149,6 +149,7 @@ test: linux
 	    src/common/util.c src/common/bio.c src/common/report.c host/plat_host.c
 	cd obj && ./modetest
 	python3 test/enginetest.py
+	python3 test/packagetest.py
 	python3 test/sharedtest.py
 amigatest: all linux
 	python3 test/amigatest.py

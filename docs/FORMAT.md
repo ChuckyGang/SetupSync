@@ -103,3 +103,33 @@ the byte 1 followed by that id.
 ignores, without data. Record flag 4 marks a drawer that is there only because something in
 it is. Every other `.cat` in that drawer counts in the same way: V0.2 kept the lists of its
 install packs there. What V0.2 saved of them on the master, `Kits/<name>`, is not read.
+
+## Disk packages
+
+Made by `tools/package.py` from a master. A package has the files of a master (`Master`,
+`Revs/Ground`, `Revs/rNNNNNN.cat`, `.txt` and `-F.NNN`), but its own numbers: *releases*, from
+1 without gaps, and its own id in `Revs/Ground`, which stays the same even if the master is
+started over. There is no `Lock`, `Machines` or `Rules`. The machine name in catalogs and `.txt`
+files is the name of the package. A file, once released, never changes and is never removed.
+
+The only file that changes is `Package`, text in ISO-8859-1 with one LF per line:
+
+    SetupSync package 1
+    Name=My Disk
+    Id=1a2b3c4d
+    Address=http://www.example.com/a-long-secret-name/
+    Ignore=Devs/NetInterfaces
+    Release=1 2026-12-28 15:30:00 54321098 First release
+    Release=2 2027-01-10 20:00:00 120345 New SysInfo
+    End
+
+`Id` is the one in `Revs/Ground`. `Address` may be missing (only given away as an archive).
+`Ignore` may occur any number of times: a path that is installed on a new disk, but that an
+update never touches. `Release`: number, date, time, bytes of all files of that release,
+comment. A reader skips lines it does not know, and refuses the file if `End` is missing.
+
+**The newest release is the last one `Package` names.** It is written and uploaded after
+everything else, so a higher numbered catalog that it does not name is not finished.
+
+Files taken out of the master or excluded from the package are not in the catalog if they
+never were in a release. Otherwise they are kept with flag 4, as the last release had them.

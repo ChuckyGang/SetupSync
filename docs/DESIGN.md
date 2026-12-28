@@ -531,3 +531,22 @@ Do not let both programs handle the same drawers.
 
 To verify by test: power loss (the tests stop the program, not the disk); renaming files in use on FFS, PFS3 and SFS; whether the lock
 holds over SMB; how fast a first publish of a full installation is.
+
+## Disk packages
+
+A way to give a whole disk to others (PACKAGE.md; files in FORMAT.md).
+
+* **A package looks like a master**, so the engine reads it with the code it has. It is
+  repacked, not copied: a master still holds the data of files that were removed later.
+* **Release numbers of its own.** The users see no gaps, and starting the master over with a
+  new ground install is just another release to them.
+* **Startup files are put together.** A master has them as they were at the ground install,
+  and apart from that their lines now. DEPLOY plays the difference between the revisions; a
+  package has both in one release, so the script brings the file up to date and keeps its
+  `;NOSYNC` blocks.
+* **One file changes, `Package`, and it goes last**, so nobody sees half a release and
+  everything else may be cached.
+* The server only hands out files; the script only reads the master.
+* Still to do in the program: *Deploy disk package...*, fetching only (no Publish, Master or
+  roll back for all, nothing written to the source), the package's ignore list, then HTTP
+  with an optional login.

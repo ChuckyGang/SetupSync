@@ -8,3 +8,6 @@ Disk.info
 Disk.info.uaem
 host/setupsync-faults
 host/setupsync-gui
+# Settings of disk packages hold addresses
+*.cfg
+*.lha

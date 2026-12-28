@@ -1,0 +1,59 @@
+# Disk packages
+
+**Being built: the script below works. Installing a package and updating from it, from a
+directory or a web server, is not in the Amiga program yet.**
+
+A disk package is a whole bootable disk that you give to others, and that they can keep up to
+date. It goes one way: you publish, they fetch. Your own machines keep using the master as
+always; a package is made from it, and the users never see the master.
+
+You need a master with a ground install, a Linux computer that can read it (Python 3.8 or
+newer), and for the web any server that hands out files. Nothing is installed on the server.
+
+Only give away what you may give away: think of AmigaOS itself, and of commercial programs.
+
+## Make one
+
+    python3 tools/package.py example > ~/mydisk.cfg
+
+Fill in that file: the name, where the master is, where the package is made, its web address
+and where `rsync` puts it. Keep it to yourself. There is no password in it: `rsync` uses your
+SSH key.
+
+    python3 tools/package.py ~/mydisk.cfg preview
+    python3 tools/package.py ~/mydisk.cfg release -m "New SysInfo"
+
+`preview` changes nothing. `release` shows the same, asks, makes the release and uploads it.
+
+**Publishing is not releasing.** Publish to your master as often as you like. The users only
+get what you release, and nothing of the revisions between.
+
+Look at the list under *LOOK AT THESE*: files that are often private, and texts that seem to
+hold a password. It cannot find everything. What must not be given away goes under `exclude`.
+**A release cannot be taken back:** what was in one stays on the server, also if a later one
+leaves it out.
+
+Other commands: `release 14` (a certain revision of the master), `upload` (after a failed
+upload), `lha` (all of it as one archive, for people without a network), `check`, `list`.
+
+Keep the `build` directory and have a backup of it. The next release builds on it.
+
+## The two lists
+
+* `exclude`: never part of the package.
+* `ignore`: installed with the disk, but never changed by an update. Meant for what everybody
+  sets up for himself, such as the network.
+
+Paths or patterns like `Tools/Private` or `#?.key`, one per line, indented. In this file a
+comment starts with `#` *and a space*.
+
+## The web server
+
+A directory with a long random name is enough, for example from `openssl rand -hex 16`.
+Turn off directory listings, also in the directory above it, or the name can be read there.
+For Apache, in an `.htaccess` file:
+
+    Options -Indexes
+
+Do not put the name in `robots.txt`: everybody can read that. Whoever has the address can
+fetch the disk, and plain HTTP can be read on the way.
