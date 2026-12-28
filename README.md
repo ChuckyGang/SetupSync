@@ -13,7 +13,7 @@ Keeps the installed software the same on several Amigas, through a master
 directory on a NAS. Only `SYS:` is synced, and never the settings that belong to
 one machine. AmigaOS 3.1, 68000 or better.
 
-**V0.3 is a test version. Have a backup of every machine you use it on.** It is
+**V0.4 is a test version. Have a backup of every machine you use it on.** It is
 used on emulated Amigas and has only been tried a little on a real one.
 
 * **[Short manual](docs/MANUAL.md)**: set up a template, make new machines, publish,
