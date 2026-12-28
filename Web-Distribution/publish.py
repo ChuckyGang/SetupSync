@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import package
 
+SECRET = re.compile(r'[0-9a-f]{16,}|a-long-secret-name')
 LAST = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'setupsync-publish')
 
 
@@ -174,16 +175,16 @@ class Form:
             self.v[key].set(d)
 
     def secret(self):
-        """A new last part, in both places."""
+        """The same random name at the end of both. An old one is replaced, a directory is not."""
         if not self.new and not messagebox.askyesno('New secret name', 'Everybody who has the disk gets no more updates '
                                                     'until they have the new address.\n\nMake a new name?', parent=self.w, default='no'):
             return
         name = secrets.token_hex(16)
         for key, end in (('address', '/'), ('upload', '')):
             v = self.v[key].get().strip().rstrip('/')
-            if '/' in v.split('://')[-1]:
-                self.v[key].set(v.rsplit('/', 1)[0] + '/' + name + end)
-            elif key == 'address' and v:
+            if SECRET.fullmatch(v.rsplit('/', 1)[-1]):
+                v = v.rsplit('/', 1)[0]
+            if v:
                 self.v[key].set(v + '/' + name + end)
 
     def save(self):
@@ -192,6 +193,11 @@ class Form:
             values[k] = [l.strip() for l in t.get('1.0', 'end').splitlines() if l.strip()]
         values['skip'] = ' '.join(x for x in package.GROUPS if self.skip[x].get())
         values['clock'] = 'ignore' if self.clock.get() else 'ask'
+        a, b = (values[k].rstrip('/').rsplit('/', 1)[-1] for k in ('address', 'upload'))
+        if values['address'] and values['upload'] and a != b and not messagebox.askyesno(
+                'Settings', 'The web address ends with\n%s\nbut the upload goes to\n%s\n\nNormally both end with the same name. '
+                'Save it like this?' % (a, b), parent=self.w, default='no'):
+            return
         try:
             save(self.path, change(self.text, values))
         except (package.Stop, OSError) as e:

@@ -141,8 +141,9 @@ Is **Ground...** grey? Then this master has a ground install already: look at th
 | Web address | `http://www.example.com/disks/a-long-secret-name/` |
 | Upload with rsync to | `me@www.example.com:/var/www/html/disks/a-long-secret-name`, or a directory on this computer |
 
-Write your own server and directories, and then press **New secret name**: it puts the same random
-name at the end of both. It is the first lock: who does not know it cannot find the disk.
+Write your own server and the directory of step 1 in the last two, both without the secret name,
+and then press **New secret name**: it puts the same random name at the end of both. The two must
+be the same place: the address as the web sees it, the directory as the server has it. It is the first lock: who does not know it cannot find the disk.
 
 The lists below are explained under *The lists*. Keep the settings file to yourself: it holds the
 address. There is no password in it.

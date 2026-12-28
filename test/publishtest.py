@@ -50,9 +50,9 @@ try:
         # Settings, with an error first; then an archive.
         a.settings(); f = [x for x in a.root.winfo_children() if x.winfo_class() == 'Toplevel']; assert f; f[0].destroy()
         f = publish.Form(a, P); f.v['address'].set('https://x/'); f.save(); assert 'address must be' in said[-1]
-        f.v['address'].set('http://x.org/disks/old/'); f.v['upload'].set('/srv/disks/old'); f.secret(); n = f.v['address'].get(); assert len(n) == 52 and n.startswith('http://x.org/disks/') and f.v['upload'].get() == '/srv/disks/' + n[19:-1]
+        f.v['address'].set('http://x.org/disks/'); f.v['upload'].set('/srv/disks'); f.secret(); f.secret(); n = f.v['address'].get(); assert len(n) == 52 and n.startswith('http://x.org/disks/') and f.v['upload'].get() == '/srv/disks/' + n[19:-1]
         if os.environ.get('SHOTS'): f.w.update(); time.sleep(.3); f.w.update(); subprocess.run(['xwd', '-silent', '-id', f.w.wm_frame(), '-out', os.environ['SHOTS'] + '/form.xwd'])
-        f.v['upload'].set(W + '/www'); f.skip['AHI'].set(True); f.save(); wait(); assert a.cfg.skip == ['AHI', 'Network', 'CPU'] and 'Only the settings' in a.state['text'] and on(a.go_b), a.state['text']
+        f.v['upload'].set(W + '/www'); answer[0] = False; f.save(); assert 'same name' in said[-1] and 'Network CPU' in open(P).read() and 'x.org' not in open(P).read(); answer[0] = True; f.skip['AHI'].set(True); f.save(); wait(); assert a.cfg.skip == ['AHI', 'Network', 'CPU'] and 'Only the settings' in a.state['text'] and on(a.go_b), a.state['text']
         if os.path.exists(DIR + '/SetupSync'): answer[0] = W + '/n.lha'; a.starter(); wait(); assert os.path.exists(W + '/n.lha'), a.text
         answer[0] = W + '/new.cfg'; a.new(); f = [x for x in a.root.winfo_children() if x.winfo_class() == 'Toplevel']; assert len(f) == 1; f[0].destroy()
         a.quit(); assert open(publish.LAST).read().strip() == P
