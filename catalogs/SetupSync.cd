@@ -1387,7 +1387,7 @@ MSG_THE_CONNECTION_BROKE
 The connection to %s broke
 ;
 MSG_THE_SERVER_WANTS_A_LOGIN
-%s needs a name and password, that is not possible yet
+%s needs a name and password
 ;
 MSG_IS_NOT_THERE
 %s is not there
@@ -1415,3 +1415,27 @@ The web|This drawer
 ;
 MSG_UPDATES_COME_FROM_HERE
 Its updates come from %s. From the web: SetupSync SETUP SYS=%s MASTER=%s
+;
+MSG_NAME_AND_PASSWORD
+Name and password
+;
+MSG_PASSWORD
+Password:
+;
+MSG_THE_SERVER_WANTS
+%s wants a name and password
+;
+MSG_THE_LOGIN_IS_WRONG
+%s does not accept this name and password
+;
+MSG_THE_SERVER_WANTS_NAME
+%s wants a name and password.\nName: 
+;
+MSG_THE_LOGIN_IS_WRONG_NAME
+%s does not accept this name and password.\nName: 
+;
+MSG_PASSWORD_ASK
+Password: 
+;
+MSG_USER_AND_PASSWORD_GO_TOGETHER
+USER and PASSWORD go together, and are for a disk package at an http:// address

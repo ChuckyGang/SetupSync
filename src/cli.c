@@ -19,10 +19,10 @@
 
 #define TEMPLATE "STATUS/S,PUBLISH/S,UPDATE/S,UNDO/S,RESUME/S,HISTORY/S,VERIFY/S,UNLOCK/S,LIST/K," \
                  "MASTER/K,MACHINE/K,SYS/K,DATA/K,COMMENT/K,SKIP/K,ONLY/K,CONFLICT/K,PREVIEW/S,YES/S," \
-                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,DATES/K,CLOCK/K,HELP/S"
+                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,DATES/K,CLOCK/K,USER/K,PASSWORD/K,HELP/S"
 enum { A_STATUS, A_PUBLISH, A_UPDATE, A_UNDO, A_RESUME, A_HISTORY, A_VERIFY, A_UNLOCK, A_LIST,
        A_MASTER, A_MACHINE, A_SYS, A_DATA, A_COMMENT, A_SKIP, A_ONLY, A_CONFLICT, A_PREVIEW, A_YES,
-       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_DATES, A_CLOCK, A_HELP, A_COUNT };
+       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_DATES, A_CLOCK, A_USER, A_PASS, A_HELP, A_COUNT };
 
 static void outf(const char *fmt, ...)
 {
@@ -43,6 +43,7 @@ void cli_usage(void)
          "    [SYNC=<groups>] [NOSYNC=<groups>] settings, see SetupSync SETUP\n"
          "    [DATES=ORIGINAL|TODAY]            of the files written here, also with DEPLOY\n"
          "    [CLOCK=IGNORE|ASK]                a wrong clock, on a system from a disk package\n"
+         "    [USER=<name> PASSWORD=<word>]     for a disk package on the web, also with DEPLOY\n"
          "SetupSync STATUS                    what differs\n"
          "SetupSync PUBLISH [COMMENT=<text>]  send this machine's changes to the master\n"
          "SetupSync UPDATE                    fetch what the others changed\n"
@@ -351,6 +352,16 @@ static void show_machine(const Machine *m, const char *sys)
     if (!m->nnever) outf(GS(MSG_NOTHING_MORE));
 }
 
+/* The server of a disk package wants a login. */
+static BOOL ask_login(const char *host, char *user, char *pass, BOOL again)
+{
+    char t[200], u[200], p[200];
+    snprintf(t, sizeof(t), again ? GS(MSG_THE_LOGIN_IS_WRONG_NAME) : GS(MSG_THE_SERVER_WANTS_NAME), host);
+    if (!plat_ask(t, u, sizeof(u)) || !u[0] || !plat_ask(GS(MSG_PASSWORD_ASK), p, sizeof(p))) return FALSE;
+    ab_strlcpy(user, u, WEB_LOGIN); ab_strlcpy(pass, p, WEB_LOGIN);
+    return TRUE;
+}
+
 static LONG run(SIPTR *a, Report *rep)
 {
     static Pick p;
@@ -380,8 +391,13 @@ static LONG run(SIPTR *a, Report *rep)
         ms_resolve(master, sizeof(master));
         a[A_MASTER] = (SIPTR)master;
         if (web_is(master) && !web_good(master)) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_IS_NO_ADDRESS), master); return rc; }
-        if (a[A_DEPLOY] && !web_refresh(master, TRUE, rep)) return rc;
     }
+    web_ask = ask_login;
+    if (a[A_USER] || a[A_PASS]) {
+        const char *to = a[A_MASTER] ? (const char *)a[A_MASTER] : m.master;
+        if (!a[A_USER] || !a[A_PASS] || !web_login(to, (char *)a[A_USER], (char *)a[A_PASS])) { rep_msg(rep, RL_ERROR, GS(MSG_USER_AND_PASSWORD_GO_TOGETHER)); return rc; }
+    }
+    if (a[A_DEPLOY] && a[A_MASTER] && !web_refresh((char *)a[A_MASTER], TRUE, rep)) return rc;
     if (a[A_DEPLOY] && !a[A_MACHINE] && a[A_MASTER]) {      /* a disk package has a name of its own */
         PkInfo pk;
         if (ms_package_info((char *)a[A_MASTER], &pk, NULL) > 0) mc_setname(&m, pk.name);

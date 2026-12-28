@@ -266,9 +266,13 @@ del os.environ['AMIBACKUP_NOW']; gui(fr, gad(ROLL), key(DOWN), gad(DONE), 'expec
 print('ok   disk package')
 
 # the same from a web server: installed, updated, the address from a small drawer, a drawer that knows the web
-import functools, http.server, threading
+import base64, functools, http.server, threading
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    want = None
     def log_message(self, *a): pass
+    def send_head(self):
+        if self.want and self.headers.get('Authorization') != 'Basic ' + base64.b64encode(self.want).decode(): self.send_response(401); self.end_headers(); return None
+        return super().send_head()
 web = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=W)); threading.Thread(target=web.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/pw/' % web.server_port
 pw, lk = W + '/pw', W + '/link'; open(W + '/pk.cfg', 'w').write('[package]\nname = Web Disk\nmaster = %s\nbuild = %s\naddress = %s\nclock = ignore\n' % (pn, pw, URL)); pack()
 subprocess.run([sys.executable, '-B', HERE + '/../tools/package.py', W + '/pk.cfg', 'link', lk], check=True, capture_output=True)
@@ -283,6 +287,11 @@ for f in (f1, f3):
     out = gui(f, 'expect Check and Update look', shot('web_main'), gad(UPDATE), 'expect This comes from the master', gad(DONE), 'expect revision 2', 'gad OK'); assert get(f + '/C/x') == 'x3' and grey(out) == {PUBLISH, STARTER, MASTER, STOP}, out
 gui(f1, gad(HISTORY), gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', gad(DONE), 'expect revision 1'); assert get(f1 + '/C/x') == 'x2'
 gui(fr, gad(SETTINGS), 'set 203 ' + lk, gad(207), 'expect settings are saved'); assert 'Master=' + URL in get(fr + '/S/SetupSync/Machine')
+Quiet.want = b'ann:secret'; f4 = W + '/f4'; os.makedirs(f4); USER, PASS = 213, 214
+out = gui(f1, gad(UPDATE), 'expect Name and password', shot('web_login'), gad(208), 'expect needs a name', 'gad OK'); assert not os.path.exists(f1 + '/S/SetupSync/Login')
+gui(f1, gad(UPDATE), 'expect Name and password', 'set 213 ann', 'set 214 bad', 'expect Name and password', shot('web_wrong'), 'set 214 secret', 'expect This comes from the master', gad(DONE), 'expect revision 2', 'gad OK'); assert 'Password=secret' in get(f1 + '/S/SetupSync/Login')
+gui(f1, gad(UPDATE), 'expect othing to fetch', 'gad OK'); gui(f1, gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', gad(DONE), 'expect revision 1')
+gui(q, gad(DPK), 'set 200 ' + f4, 'set 203 ' + lk, gad(207), 'expect Name and password', 'set 213 ann', 'set 214 secret', 'expect installed on the new', gad(DONE), 'expect is ready', 'gad OK'); assert 'User=ann' in get(f4 + '/S/SetupSync/Login') and not os.path.exists(q + '/S')
 web.shutdown(); web.server_close(); out = gui(f1, gad(UPDATE), 'expect Cannot connect', 'gad OK'); assert get(f1 + '/C/x') == 'x2'
 print('ok   disk package on the web')
 shutil.rmtree(W)

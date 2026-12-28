@@ -43,7 +43,7 @@
 
 enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_PACKAGE, GID_STOP,
        GID_INFO, GID_LOG };
-enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_PACKAGE, FID_CLOCK, FID_GROUP = 220 };
+enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_PACKAGE, FID_CLOCK, FID_USER, FID_PASS, FID_GROUP = 220 };
 
 struct Line { struct Node node; char text[1]; };
 
@@ -455,6 +455,71 @@ static BOOL master_there(struct Window *w, const char *path)
     if (plat_exists(path)) return TRUE;
     ui_ask(w, GS(MSG_CANNOT_MAKE), path, GS(MSG_OK));
     return FALSE;
+}
+
+/* The server of a disk package wants a login.  Comes up in the middle of the work. */
+static BOOL gui_login(const char *host, char *user, char *pass, BOOL again)
+{
+    struct Gui *g = gui;
+    TreeEnv *e = &g->e;
+    struct Gadget *gl = NULL, *prev, *str[2];
+    struct NewGadget ng;
+    struct Window *w = NULL;
+    char text[200], *v[2];
+    UWORD pad = 4, lw, ww, y, i, bw, rh = (UWORD)(e->fh + 6), ty;
+    BOOL ok = FALSE, done = FALSE;
+    v[0] = user; v[1] = pass;
+    snprintf(text, sizeof(text), GS(again ? MSG_THE_LOGIN_IS_WRONG : MSG_THE_SERVER_WANTS), host);
+    lw = (UWORD)(textw(g, GS(MSG_PASSWORD)) + 12);
+    if (textw(g, GS(MSG_NAME)) + 12 > lw) lw = (UWORD)(textw(g, GS(MSG_NAME)) + 12);
+    ww = (UWORD)(textw(g, text) + e->bor_l + e->bor_r + 4 * pad);
+    if (ww < 400) ww = 400;
+    if (ww > e->scr->Width) ww = e->scr->Width;
+    ty = (UWORD)(e->bor_t + pad + 1);
+    y = (UWORD)(ty + e->fh + 2 * pad);
+    memset(&ng, 0, sizeof(ng));
+    ng.ng_VisualInfo = e->vi;
+    ng.ng_TextAttr = e->scr->Font;
+    prev = CreateContext(&gl);
+    for (i = 0; i < 2; i++) {
+        ng.ng_LeftEdge = (WORD)(e->bor_l + pad + lw); ng.ng_TopEdge = (WORD)y;
+        ng.ng_Width = (WORD)(ww - e->bor_l - e->bor_r - 2 * pad - lw); ng.ng_Height = rh;
+        prev = str[i] = mk(prev, &ng, STRING_KIND, GS(i ? MSG_PASSWORD : MSG_NAME), (UWORD)(FID_USER + i), PLACETEXT_LEFT,
+                           GTST_String, (IPTR)v[i], GTST_MaxChars, WEB_LOGIN - 1);
+        y += rh + pad;
+    }
+    bw = (UWORD)((ww - e->bor_l - e->bor_r - 3 * pad) / 2);
+    ng.ng_TopEdge = (WORD)y; ng.ng_Width = (WORD)bw; ng.ng_Height = (WORD)(e->fh + 4);
+    for (i = 0; i < 2; i++) {
+        ng.ng_LeftEdge = (WORD)(e->bor_l + pad + i * (bw + pad));
+        prev = mk(prev, &ng, BUTTON_KIND, i ? GS(MSG_GO_ON_DOTS) : GS(MSG_CANCEL), i ? FID_OK : FID_CANCEL, PLACETEXT_IN, 0, 0, 0, 0);
+    }
+    if (prev) w = open_window(g, GS(MSG_NAME_AND_PASSWORD), ww, (UWORD)(y + e->fh + 4 + pad + e->bor_b), gl);
+#define SAY() { SetAPen(w->RPort, g->pen[TEXTPEN]); SetDrMd(w->RPort, JAM1); Move(w->RPort, e->bor_l + 2 * pad, ty + e->baseline); Text(w->RPort, (CONST_STRPTR)text, strlen(text)); }
+    if (w) { SAY(); ActivateGadget(str[0], w, NULL); }
+    while (w && !done) {
+        struct IntuiMessage *im;
+        WaitPort(w->UserPort);
+        while (!done && (im = GT_GetIMsg(w->UserPort)) != NULL) {
+            ULONG cls = im->Class;
+            struct Gadget *gad = (struct Gadget *)im->IAddress;
+            UWORD code = im->Code;
+            GT_ReplyIMsg(im);
+            if (cls == IDCMP_CLOSEWINDOW) done = TRUE;
+            else if (cls == IDCMP_REFRESHWINDOW) { GT_BeginRefresh(w); SAY(); GT_EndRefresh(w, TRUE); }
+            else if (cls == IDCMP_GADGETUP && gad->GadgetID == FID_CANCEL) done = TRUE;
+            else if (cls == IDCMP_GADGETUP && gad->GadgetID == FID_USER) { if (code != 9) ActivateGadget(str[1], w, NULL); }      /* Tab does it itself */
+            else if (cls == IDCMP_GADGETUP && (gad->GadgetID == FID_OK || code != 9)) {          /* also Return in the password */
+                for (i = 0; i < 2; i++) ab_strlcpy(v[i], (const char *)((struct StringInfo *)str[i]->SpecialInfo)->Buffer, WEB_LOGIN);
+                ab_trim(user);
+                if (user[0] && !ab_strchr(user, ':')) ok = done = TRUE;
+            }
+        }
+    }
+    if (w) CloseWindow(w);
+    if (gl) FreeGadgets(gl);
+    drain(g);
+    return ok;
 }
 
 /* The form.  target NULL: the settings in m.  Else a new machine: only name,
@@ -1268,6 +1333,7 @@ int gui_run(const char *sys)
     int rc = 0;
     if (!g) return 20;
     gui = g;
+    web_ask = gui_login;
     init_list(&g->lines);
     ab_strlcpy(g->sys, sys, sizeof(g->sys));
     g->home = sys;

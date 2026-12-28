@@ -1,7 +1,6 @@
 # Disk packages
 
-SetupSync installs a package and updates from it over HTTP or from a directory. New in 0.4; a
-login on the web server is not supported yet.
+SetupSync installs a package and updates from it over HTTP or from a directory. New in 0.4.
 
 A disk package is a whole bootable disk that you give to others, and that they can keep up to
 date. It goes one way: you publish, they fetch. Your own machines keep using the master as
@@ -90,3 +89,27 @@ For Apache, in an `.htaccess` file:
 
 Do not put the name in `robots.txt`: everybody can read that. Whoever has the address can
 fetch the disk, and plain HTTP can be read on the way.
+
+## A login for every user
+
+The long secret address is enough to keep strangers out. With a login you also see who uses the
+package, and can stop one user without a new address for the others. It is a simple lock: plain
+HTTP does not hide the password on the way, and it is readable on the Amiga's disk. Use one that
+is used nowhere else.
+
+For Apache, in the configuration of the site:
+
+    <Directory /var/www/html/a-long-secret-name>
+        AuthType Basic
+        AuthName "My Disk"
+        AuthUserFile /etc/apache2/mydisk.users
+        Require valid-user
+    </Directory>
+
+`htpasswd -c /etc/apache2/mydisk.users ann` makes the file with the first user, without `-c` it
+adds one, with `-D` it takes one out. The access log then has the name in every line.
+
+SetupSync asks for the name and password when the server wants them, and again when the server
+no longer accepts them. In the Shell: `USER=ann PASSWORD=...` with DEPLOY, UPDATE or SETUP. They
+are kept in `S/SetupSync/Login` of that disk, only sent to the address they were given for, and
+never published. `package.py` cannot check an upload over the web then, and says so.

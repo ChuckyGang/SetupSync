@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/package.py: a package is read here by the independent reader and by SetupSync itself."""
-import functools, http.server, os, shutil, subprocess, sys, tempfile, threading
+import base64, functools, http.server, os, shutil, subprocess, sys, tempfile, threading
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import ssformat
 BIN = os.path.join(HERE, '..', 'host', 'setupsync'); TOOL = os.path.join(HERE, '..', 'tools', 'package.py')
@@ -16,13 +16,16 @@ URL = 'http://127.0.0.1:%d/' % web.server_port
 
 # A web server as Apache is (ranges, keep-alive), and what can be wrong with one.
 class Real(http.server.BaseHTTPRequestHandler):
-    protocol_version = 'HTTP/1.1'; mode = ''; log = []; cut = [0]; conns = [0]
+    protocol_version = 'HTTP/1.1'; mode = ''; users = None; log = []; cut = [0]; conns = [0]
     def setup(self): super().setup(); self.conns[0] += 1
     def log_message(self, *a): pass
     def do_GET(self):
         p = self.path.split('/')[1:]; bad = {'moved': 301, 'login': 401, 'broken': 500}.get(p[0]); rng = self.headers.get('Range'); self.log.append((self.path, rng))
         f = os.path.join(W, *p)
         if bad or not os.path.isfile(f): self.send_response(bad or 404); self.send_header('Location', 'https://x/'); self.send_header('Content-Length', '3'); self.end_headers(); self.wfile.write(b'no!'); return
+        if self.users is not None:
+            u = base64.b64decode((self.headers.get('Authorization') or 'Basic ')[6:]).decode('latin-1'); self.log[-1] += (u,)
+            if u not in self.users: self.send_response(401); self.send_header('WWW-Authenticate', 'Basic realm="x"'); self.send_header('Content-Length', '3'); self.end_headers(); self.wfile.write(b'no!'); return
         d = open(f, 'rb').read(); a, b, n = 0, len(d), len(d); m = self.mode
         if rng and m != 'norange': x, y = rng[6:].split('-'); a = int(x); b = min(n, int(y) + 1) if y else n; self.send_response(206); self.send_header('Content-Range', 'bytes %d-%d/%d' % (a, b - 1, n))
         else: self.send_response(200)
@@ -44,9 +47,9 @@ def webtest():
     for i in range(60): put('t3/Work/d%d/f%02d' % (i % 5, i), rnd.randbytes(rnd.choice((0, 5, 300, 9000, 40000))))
     put('t3/Work/big', rnd.randbytes(700000)); put('t3/S/Startup-Sequence', 'one\ntwo\n'); put('t3/Libs/version.library', b'version 45.1 (1.1.2005)'); ss('t3', 'PUBLISH', 'GROUND', 'YES', master='nas3')
     cfg('cw', master=W + '/nas3', build=W + '/bw', upload='', address=RURL + 'bw/', split='1', name='Web Disk', ignore='\n Work/own'); tool('release', '--yes', '-m', 'the first', cfg='cw')
-    def w(m, *a, url=RURL + 'bw/', ok=(0,), mode='', **env):
+    def w(m, *a, url=RURL + 'bw/', ok=(0,), mode='', say='', **env):
         Real.mode = mode; del Real.log[:]; Real.cut[0] = Real.conns[0] = 0
-        p = subprocess.run([BIN, *a, ('TO=' if a[0] == 'DEPLOY' else 'SYS=') + W + '/' + m, *(['MASTER=' + url] if url else [])], capture_output=True, env=dict(os.environ, **env)); out = (p.stdout + p.stderr).decode('latin-1'); assert p.returncode in ok, (a, mode, out, Real.log); return out
+        p = subprocess.run([BIN, *a, ('TO=' if a[0] == 'DEPLOY' else 'SYS=') + W + '/' + m, *(['MASTER=' + url] if url else [])], capture_output=True, input=say.encode('latin-1'), env=dict(os.environ, **env)); out = (p.stdout + p.stderr).decode('latin-1'); assert p.returncode in ok, (a, mode, out, Real.log); return out
     def tree(m): return {os.path.relpath(os.path.join(d, f), W + '/' + m): open(os.path.join(d, f), 'rb').read() for d, _, fs in os.walk(W + '/' + m) for f in fs if 'S/SetupSync' not in d}
     def dep(m, **k): os.makedirs(W + '/' + m); return w(m, 'DEPLOY', 'YES', **k)
     def cache(m): return sorted(os.path.relpath(os.path.join(d, f), W + '/' + m + '/S/SetupSync/Web') for d, _, fs in os.walk(W + '/' + m + '/S/SetupSync/Web') for f in fs)
@@ -65,6 +68,16 @@ def webtest():
     dep('w3', mode='cut'); assert tree('w3') == want
     # Back, and an undo without the server.
     w('w1', 'ROLLBACK=1', 'YES', 'MANYDELETES', url=''); assert get('w1/Work/d1/f01') != b'new one' and 'Work/d2/f02' in tree('w1'); w('w1', 'UNDO', url=''); assert get('w1/Work/d1/f01') == b'new one'
+    # A login: given, asked for, wrong, changed; kept with its address only, and sent with every request.
+    Real.users = ('ann:pw 1', 'bob:x\xe4:y'); put('t3/Work/d1/f05', 'login'); ss('t3', 'PUBLISH', 'YES', master='nas3'); tool('release', '--yes', cfg='cw'); want = tree('t3')
+    assert 'needs a name and password' in w('w2', 'UPDATE', 'YES', url='', ok=(10,)) and not has('w2/S/SetupSync/Login')
+    w('w2', 'UPDATE', 'YES', 'USER=ann', 'PASSWORD=pw 1', url=''); assert all(len(x) == 3 and x[2] == 'ann:pw 1' for x in Real.log) and get('w2/Work/d1/f05') == b'login'
+    w('w2', 'UPDATE', 'YES', url=''); assert Real.log[-1][2] == 'ann:pw 1' and b'User=ann\nPassword=pw 1\n' in get('w2/S/SetupSync/Login')
+    os.makedirs(W + '/w4'); out = w('w4', 'DEPLOY', 'YES', say='bob\nwrong\nbob\nx\xe4:y\n', SS_ASK='1'); assert 'does not accept' in out and tree('w4') == want and b'User=bob' in get('w4/S/SetupSync/Login'), out
+    Real.users = ('ann:new',); assert 'needs a name' in w('w2', 'UPDATE', 'YES', url='', ok=(10,)); w('w2', 'SETUP', 'USER=ann', 'PASSWORD=new', url=''); w('w2', 'UPDATE', 'YES', url='')
+    w('w2', 'STATUS', url=RURL + 'other/', ok=(10,)); assert Real.log[0][0] == '/other/Package' and 'ann' not in str(Real.log)                  # not to another address
+    for a in (('USER=x',), ('PASSWORD=x',), ('USER=a:b', 'PASSWORD=c')): w('w2', 'SETUP', *a, url='', ok=(10,))
+    assert 'go together' in w('w2', 'SETUP', 'USER=a', 'PASSWORD=b', url=W + '/bw', ok=(10,)); assert 'ann' not in str([get('bw/Package'), get('nas3/Master')]); Real.users = None
     # Trouble: it is said, nothing changes, and it works afterwards.
     for i, (url, text) in enumerate(((RURL + 'none/', 'is not there'), (RURL + 'moved/', 'somewhere else'), (RURL + 'login/', 'name and password'), (RURL + 'broken/', 'says 500'), ('http://127.0.0.1:1/', 'Cannot connect'), ('http://no-such-host.invalid/', 'cannot be found'), ('https://127.0.0.1/', 'not an address'), ('http://a:b@h/', 'not an address'), (RURL + 'nas3/', 'is not there'))):
         os.makedirs(W + '/y%d' % i); out = w('y%d' % i, 'DEPLOY', 'YES', url=url, ok=(10,)); assert text in out and not tree('y%d' % i), (url, out)
@@ -75,7 +88,7 @@ def webtest():
     # Publishing to it is refused; the drawer with the address; a package from a drawer says where the web is.
     assert 'disk package' in w('w2', 'PUBLISH', 'YES', url='', ok=(10,)); tool('link', W + '/lk', cfg='cw'); assert b'Release' not in get('lk/Package'); tool('link', W + '/bw', ok=False, cfg='cw')
     os.makedirs(W + '/w5'); w('w5', 'DEPLOY', 'YES', url=W + '/lk'); assert tree('w5') == tree('t3') and ('Master=' + RURL).encode() in get('w5/S/SetupSync/Machine')
-    os.makedirs(W + '/w6'); assert 'From the web' in w('w6', 'DEPLOY', 'YES', url=W + '/bw') and not Real.log; w('w6', 'SETUP', url=W + '/lk'); assert 'revision 3   Master: revision 3' in w('w6', 'STATUS', url='')
+    os.makedirs(W + '/w6'); assert 'From the web' in w('w6', 'DEPLOY', 'YES', url=W + '/bw') and not Real.log; w('w6', 'SETUP', url=W + '/lk'); assert 'revision 4   Master: revision 4' in w('w6', 'STATUS', url='')
 
 def put(p, data, comment=None, prot=None):
     p = W + '/' + p; os.makedirs(os.path.dirname(p), exist_ok=True); T[0] += 10

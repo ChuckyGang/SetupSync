@@ -226,6 +226,12 @@ void  web_seed(const char *from);             /* the small files from the packag
 void  web_plan(const SRec *r);                /* its data is needed next, in this order */
 LONG  web_extract(const char *master, VolReader *v, const SRec *r, PFile *dest, Report *rep);
 void  web_close(void);
+/* A login, if the server wants one.  It is kept in "Login" in the system's own data, with the
+ * address it is for, and never goes anywhere else. */
+#define WEB_LOGIN 64
+BOOL  web_login(const char *master, const char *user, const char *pass);     /* from now on, and saved */
+/* Asks for one; again: the server refused what is in user and pass.  FALSE: called off. */
+extern BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again);
 BOOL  ms_id(const char *master, char *id, Report *rep);
 BOOL  ms_ground_begin(const char *master, char *id, Report *rep);
 BOOL  ms_ground_end(const char *master, BOOL good, Report *rep);

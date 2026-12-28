@@ -560,4 +560,5 @@ A way to give a whole disk to others (PACKAGE.md; files in FORMAT.md).
   and then asks for each range once. HTTP/1.0 with keep-alive, so that no answer is chunked. A
   server without ranges works too, only slower.
 * The web is not asked at every start, only by Check, Update, Roll back and History.
-* Still to do: an optional login.
+* **Login** (HTTP Basic): in `S/SetupSync/Login` with the address it is for. Every system has its
+  own, also when it is installed from another one, so that the server's log tells who it was.

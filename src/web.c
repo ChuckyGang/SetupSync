@@ -24,8 +24,10 @@ static struct {
     char   root[AB_PATHLEN];       /* the small files */
     char   host[128], base[256];   /* base ends with '/' */
     UWORD  port;
+    char   user[WEB_LOGIN], pass[WEB_LOGIN];
+    BOOL   save;                   /* they are not in this system's Login yet */
     BOOL   fresh;                  /* Package was fetched just now */
-    BOOL   open, keep, worked;
+    BOOL   open, keep, worked, looked;
     UBYTE *buf;
     LONG   pos, len;               /* in buf */
     char   name[40];               /* the file that is read */
@@ -75,7 +77,10 @@ void web_at(const char *data)
 {
     char p[AB_PATHLEN];
     ab_join(p, sizeof(p), data, "Web");
-    if (strcmp(p, W.root)) W.fresh = FALSE;
+    if (strcmp(p, W.root)) {       /* every system has its own login */
+        W.fresh = W.looked = W.save = FALSE;
+        W.user[0] = W.pass[0] = 0;
+    }
     ab_strlcpy(W.root, p, sizeof(W.root));
 }
 
@@ -93,6 +98,102 @@ void web_close(void)
     if (W.run) mem_free(W.run);
     W.run = NULL;
     W.nrun = W.maxrun = 0;
+}
+
+/* ---- the login ------------------------------------------------------------- */
+BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again);
+
+static void login_path(char *p, ULONG size)               /* beside "Web" */
+{
+    ab_strlcpy(p, W.root, size);
+    p[strlen(p) - 3] = 0;
+    ab_strlcat(p, "Login", size);
+}
+
+/* Two logins on one server may be for two packages. */
+static void login_for(char *t, ULONG size) { snprintf(t, size, "%s:%lu%s", W.host, (unsigned long)W.port, W.base); }
+
+static void login_load(void)
+{
+    char p[AB_PATHLEN], want[420], *t, *l, *n;
+    char user[WEB_LOGIN], pass[WEB_LOGIN];
+    BOOL mine = FALSE;
+    PFile *f;
+    LONG k;
+    W.looked = TRUE;
+    login_path(p, sizeof(p));
+    if (!plat_exists(p) || !(t = (char *)mem_alloc(1024))) return;
+    f = pf_open(p, PF_READ);
+    k = f ? pf_read(f, t, 1023) : -1;
+    if (f) pf_close(f);
+    user[0] = pass[0] = 0;
+    login_for(want, sizeof(want));
+    for (l = k > 0 ? t : NULL; l && *l; l = n) {
+        if ((n = ab_strchr(l, '\n')) != NULL) *n++ = 0;
+        if (!ab_strnicmp(l, "For=", 4)) mine = !strcmp(l + 4, want);
+        else if (!ab_strnicmp(l, "User=", 5)) ab_strlcpy(user, l + 5, sizeof(user));
+        else if (!ab_strnicmp(l, "Password=", 9)) ab_strlcpy(pass, l + 9, sizeof(pass));
+    }
+    mem_free(t);
+    if (!mine || !user[0]) return;
+    strcpy(W.user, user); strcpy(W.pass, pass);
+    W.save = FALSE;
+}
+
+static BOOL login_save(void)
+{
+    char p[AB_PATHLEN], t[640];
+    PFile *f;
+    BOOL ok;
+    login_path(p, sizeof(p));
+    pl_mkparent(p);
+    snprintf(t, sizeof(t), "For=");
+    login_for(t + 4, sizeof(t) - 4);
+    snprintf(t + strlen(t), sizeof(t) - strlen(t), "\nUser=%s\nPassword=%s\n", W.user, W.pass);
+    f = pf_open(p, PF_WRITE);
+    ok = f && pf_write(f, t, (LONG)strlen(t)) == (LONG)strlen(t);
+    if (f) pf_close(f);
+    W.save = FALSE;
+    return ok;
+}
+
+static BOOL login_good(const char *user, const char *pass)
+{
+    const char *s;
+    if (!user[0] || strlen(user) >= WEB_LOGIN || strlen(pass) >= WEB_LOGIN) return FALSE;
+    for (s = user; *s; s++) if (*s == ':' || (UBYTE)*s < ' ') return FALSE;
+    for (s = pass; *s; s++) if ((UBYTE)*s < ' ') return FALSE;
+    return TRUE;
+}
+
+/* "Authorization: Basic ..." for the request. */
+static void login_line(char *t, ULONG size)
+{
+    static const char c[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char in[2 * WEB_LOGIN + 2];
+    ULONG n, i, l = strlen(t);
+    memset(in, 0, sizeof(in));
+    snprintf(in, sizeof(in), "%s:%s", W.user, W.pass);
+    n = strlen(in);
+    if (l + 30 + (n + 2) / 3 * 4 > size) return;
+    strcpy(t + l, "Authorization: Basic ");
+    l += 21;
+    for (i = 0; i < n; i += 3) {
+        ULONG v = ((ULONG)(UBYTE)in[i] << 16) | ((ULONG)(UBYTE)in[i + 1] << 8) | (UBYTE)in[i + 2];
+        t[l++] = c[v >> 18]; t[l++] = c[(v >> 12) & 63];
+        t[l++] = i + 1 < n ? c[(v >> 6) & 63] : '='; t[l++] = i + 2 < n ? c[v & 63] : '=';
+    }
+    strcpy(t + l, "\r\n");
+}
+
+/* The server wants one, or another one. */
+static BOOL login_ask(void)
+{
+    char user[WEB_LOGIN], pass[WEB_LOGIN];
+    strcpy(user, W.user); strcpy(pass, W.pass);
+    if (!web_ask || !web_ask(W.host, user, pass, W.user[0] != 0) || !login_good(user, pass)) return FALSE;
+    strcpy(W.user, user); strcpy(W.pass, pass);
+    return W.save = TRUE;
 }
 
 /* ---- one request ----------------------------------------------------------- */
@@ -130,7 +231,7 @@ static const char *field(const char *l, const char *name)
 /* Asks for the file from W.at on.  Returns an HTTP code (200 = W.left is set) or NET_. */
 static LONG ask(ULONG to, Report *rep)
 {
-    char t[700], range[48];
+    char t[1000], range[48];
     LONG r, code;
     BOOL again, length = FALSE;
     ULONG from = 0;
@@ -159,6 +260,7 @@ static LONG ask(ULONG to, Report *rep)
         if (W.port != 80) snprintf(t + strlen(t), 8, ":%lu", (unsigned long)W.port);
         ab_strlcat(t, "\r\nUser-Agent: SetupSync\r\nConnection: keep-alive\r\n", sizeof(t));
         if (W.name[0] == 'P') ab_strlcat(t, "Cache-Control: no-cache\r\nPragma: no-cache\r\n", sizeof(t));
+        if (W.user[0]) login_line(t, sizeof(t));
         ab_strlcat(t, range, sizeof(t));
         ab_strlcat(t, "\r\n", sizeof(t));
         r = net_send(t, (LONG)strlen(t), rep);
@@ -225,8 +327,10 @@ static LONG some(UBYTE *p, LONG max, Report *rep)
         if (!W.left) {
             if (W.total && W.at >= W.total) return 0;
             r = ask(W.want, rep);
+            if (r == 401 && login_ask()) continue;
             if (r != 200) goto failed;
             W.worked = TRUE;
+            if (W.save) login_save();                        /* the server took it */
             if (!W.left) return 0;
         }
         if (W.pos >= W.len) {
@@ -263,8 +367,18 @@ static BOOL start(const char *master, Report *rep)
         ab_strlcpy(W.host, h, sizeof(W.host));
         ab_strlcpy(W.base, b, sizeof(W.base));
         W.port = p;
+        W.user[0] = W.pass[0] = 0;                           /* never to another server */
+        W.save = W.looked = FALSE;
     }
+    if (!W.looked) login_load();
     return TRUE;
+}
+
+BOOL web_login(const char *master, const char *user, const char *pass)
+{
+    if (!web_is(master) || !login_good(user, pass) || !web_good(master) || !start(master, NULL)) return FALSE;
+    strcpy(W.user, user); strcpy(W.pass, pass);
+    return login_save();
 }
 
 /* A whole small file. */
