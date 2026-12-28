@@ -117,5 +117,5 @@ adds one, with `-D` it takes one out. The access log then has the name in every 
 
 SetupSync asks for the name and password when the server wants them, and again when the server
 no longer accepts them. In the Shell: `USER=ann PASSWORD=...` with DEPLOY, UPDATE or SETUP. They
-are kept in `S/SetupSync/Login` of that disk, only sent to the address they were given for, and
-never published. `package.py` cannot check an upload over the web then, and says so.
+are kept in `S/SetupSync/Login` of that disk (unless "Save on this disk" is unticked), only sent to the address they were given for, and
+never published. *Login...* in *Settings* changes or removes them. `package.py` cannot check an upload over the web then, and says so.

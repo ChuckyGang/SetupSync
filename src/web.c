@@ -101,7 +101,7 @@ void web_close(void)
 }
 
 /* ---- the login ------------------------------------------------------------- */
-BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again);
+BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again, BOOL *keep);
 
 static void login_path(char *p, ULONG size)               /* beside "Web" */
 {
@@ -157,6 +157,13 @@ static BOOL login_save(void)
     return ok;
 }
 
+static void login_delete(void)
+{
+    char p[AB_PATHLEN];
+    login_path(p, sizeof(p));
+    if (plat_exists(p)) plat_delete(p);
+}
+
 static BOOL login_good(const char *user, const char *pass)
 {
     const char *s;
@@ -190,10 +197,13 @@ static void login_line(char *t, ULONG size)
 static BOOL login_ask(void)
 {
     char user[WEB_LOGIN], pass[WEB_LOGIN];
+    BOOL keep = TRUE;
     strcpy(user, W.user); strcpy(pass, W.pass);
-    if (!web_ask || !web_ask(W.host, user, pass, W.user[0] != 0) || !login_good(user, pass)) return FALSE;
+    if (!web_ask || !web_ask(W.host, user, pass, W.user[0] != 0, &keep) || !login_good(user, pass)) return FALSE;
     strcpy(W.user, user); strcpy(W.pass, pass);
-    return W.save = TRUE;
+    W.save = keep;
+    if (!keep) login_delete();                               /* the old one was refused */
+    return TRUE;
 }
 
 /* ---- one request ----------------------------------------------------------- */
@@ -379,6 +389,22 @@ BOOL web_login(const char *master, const char *user, const char *pass)
     if (!web_is(master) || !login_good(user, pass) || !web_good(master) || !start(master, NULL)) return FALSE;
     strcpy(W.user, user); strcpy(W.pass, pass);
     return login_save();
+}
+
+BOOL web_login_get(const char *master, char *user, char *pass)
+{
+    user[0] = pass[0] = 0;
+    if (!web_good(master) || !start(master, NULL)) return FALSE;
+    strcpy(user, W.user); strcpy(pass, W.pass);
+    return user[0] != 0;
+}
+
+void web_logout(const char *master)
+{
+    if (!web_good(master) || !start(master, NULL)) return;
+    W.user[0] = W.pass[0] = 0;
+    W.save = FALSE;
+    login_delete();
 }
 
 /* A whole small file. */

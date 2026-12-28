@@ -1439,3 +1439,15 @@ Password:
 ;
 MSG_USER_AND_PASSWORD_GO_TOGETHER
 USER and PASSWORD go together, and are for a disk package at an http:// address
+;
+MSG_SAVE_ON_THIS_DISK
+Save on this disk
+;
+MSG_LOGIN_DOTS
+Login...
+;
+MSG_THE_SAVED_LOGIN
+Saved on this disk. Without a name: no login.
+;
+MSG_CANNOT_SAVE_THE_LOGIN
+Cannot save the login on this disk.

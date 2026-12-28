@@ -353,8 +353,9 @@ static void show_machine(const Machine *m, const char *sys)
 }
 
 /* The server of a disk package wants a login. */
-static BOOL ask_login(const char *host, char *user, char *pass, BOOL again)
+static BOOL ask_login(const char *host, char *user, char *pass, BOOL again, BOOL *keep)
 {
+    (void)keep;
     char t[200], u[200], p[200];
     snprintf(t, sizeof(t), again ? GS(MSG_THE_LOGIN_IS_WRONG_NAME) : GS(MSG_THE_SERVER_WANTS_NAME), host);
     if (!plat_ask(t, u, sizeof(u)) || !u[0] || !plat_ask(GS(MSG_PASSWORD_ASK), p, sizeof(p))) return FALSE;

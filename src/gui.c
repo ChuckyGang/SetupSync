@@ -43,7 +43,7 @@
 
 enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_PACKAGE, GID_STOP,
        GID_INFO, GID_LOG };
-enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_PACKAGE, FID_CLOCK, FID_USER, FID_PASS, FID_GROUP = 220 };
+enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_PACKAGE, FID_CLOCK, FID_USER, FID_PASS, FID_KEEP, FID_LOGIN, FID_GROUP = 220 };
 
 struct Line { struct Node node; char text[1]; };
 
@@ -457,19 +457,19 @@ static BOOL master_there(struct Window *w, const char *path)
     return FALSE;
 }
 
-/* The server of a disk package wants a login.  Comes up in the middle of the work. */
-static BOOL gui_login(const char *host, char *user, char *pass, BOOL again)
+/* The login for a disk package.  keep NULL: from Settings, where no name = no login. */
+static BOOL login_window(const char *text, char *user, char *pass, BOOL *keep)
 {
     struct Gui *g = gui;
     TreeEnv *e = &g->e;
     struct Gadget *gl = NULL, *prev, *str[2];
     struct NewGadget ng;
     struct Window *w = NULL;
-    char text[200], *v[2];
+    struct Gadget *tick = NULL;
+    char *v[2];
     UWORD pad = 4, lw, ww, y, i, bw, rh = (UWORD)(e->fh + 6), ty;
     BOOL ok = FALSE, done = FALSE;
     v[0] = user; v[1] = pass;
-    snprintf(text, sizeof(text), GS(again ? MSG_THE_LOGIN_IS_WRONG : MSG_THE_SERVER_WANTS), host);
     lw = (UWORD)(textw(g, GS(MSG_PASSWORD)) + 12);
     if (textw(g, GS(MSG_NAME)) + 12 > lw) lw = (UWORD)(textw(g, GS(MSG_NAME)) + 12);
     ww = (UWORD)(textw(g, text) + e->bor_l + e->bor_r + 4 * pad);
@@ -488,11 +488,16 @@ static BOOL gui_login(const char *host, char *user, char *pass, BOOL again)
                            GTST_String, (IPTR)v[i], GTST_MaxChars, WEB_LOGIN - 1);
         y += rh + pad;
     }
+    if (keep) {
+        ng.ng_TopEdge = (WORD)y; ng.ng_Width = 26; ng.ng_Height = 11;
+        prev = tick = mk(prev, &ng, CHECKBOX_KIND, GS(MSG_SAVE_ON_THIS_DISK), FID_KEEP, PLACETEXT_RIGHT, GTCB_Checked, *keep, 0, 0);
+        y += (e->fh + 2 < 13 ? 13 : e->fh + 2) + pad;
+    }
     bw = (UWORD)((ww - e->bor_l - e->bor_r - 3 * pad) / 2);
     ng.ng_TopEdge = (WORD)y; ng.ng_Width = (WORD)bw; ng.ng_Height = (WORD)(e->fh + 4);
     for (i = 0; i < 2; i++) {
         ng.ng_LeftEdge = (WORD)(e->bor_l + pad + i * (bw + pad));
-        prev = mk(prev, &ng, BUTTON_KIND, i ? GS(MSG_GO_ON_DOTS) : GS(MSG_CANCEL), i ? FID_OK : FID_CANCEL, PLACETEXT_IN, 0, 0, 0, 0);
+        prev = mk(prev, &ng, BUTTON_KIND, i ? GS(keep ? MSG_GO_ON_DOTS : MSG_SAVE) : GS(MSG_CANCEL), i ? FID_OK : FID_CANCEL, PLACETEXT_IN, 0, 0, 0, 0);
     }
     if (prev) w = open_window(g, GS(MSG_NAME_AND_PASSWORD), ww, (UWORD)(y + e->fh + 4 + pad + e->bor_b), gl);
 #define SAY() { SetAPen(w->RPort, g->pen[TEXTPEN]); SetDrMd(w->RPort, JAM1); Move(w->RPort, e->bor_l + 2 * pad, ty + e->baseline); Text(w->RPort, (CONST_STRPTR)text, strlen(text)); }
@@ -509,10 +514,11 @@ static BOOL gui_login(const char *host, char *user, char *pass, BOOL again)
             else if (cls == IDCMP_REFRESHWINDOW) { GT_BeginRefresh(w); SAY(); GT_EndRefresh(w, TRUE); }
             else if (cls == IDCMP_GADGETUP && gad->GadgetID == FID_CANCEL) done = TRUE;
             else if (cls == IDCMP_GADGETUP && gad->GadgetID == FID_USER) { if (code != 9) ActivateGadget(str[1], w, NULL); }      /* Tab does it itself */
-            else if (cls == IDCMP_GADGETUP && (gad->GadgetID == FID_OK || code != 9)) {          /* also Return in the password */
+            else if (cls == IDCMP_GADGETUP && (gad->GadgetID == FID_OK || (gad->GadgetID == FID_PASS && code != 9))) {          /* also Return in the password */
                 for (i = 0; i < 2; i++) ab_strlcpy(v[i], (const char *)((struct StringInfo *)str[i]->SpecialInfo)->Buffer, WEB_LOGIN);
                 ab_trim(user);
-                if (user[0] && !ab_strchr(user, ':')) ok = done = TRUE;
+                if ((user[0] || !keep) && !ab_strchr(user, ':')) ok = done = TRUE;
+                if (done && keep) *keep = (tick->Flags & GFLG_SELECTED) != 0;
             }
         }
     }
@@ -520,6 +526,14 @@ static BOOL gui_login(const char *host, char *user, char *pass, BOOL again)
     if (gl) FreeGadgets(gl);
     drain(g);
     return ok;
+}
+
+/* The server wants one.  Comes up in the middle of the work. */
+static BOOL gui_login(const char *host, char *user, char *pass, BOOL again, BOOL *keep)
+{
+    char text[200];
+    snprintf(text, sizeof(text), GS(again ? MSG_THE_LOGIN_IS_WRONG : MSG_THE_SERVER_WANTS), host);
+    return login_window(text, user, pass, keep);
 }
 
 /* The form.  target NULL: the settings in m.  Else a new machine: only name,
@@ -604,6 +618,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize, BOOL pack
         }
         bl[nb] = GS(MSG_NEVER_TOUCH); bid[nb++] = FID_NEVER;
         if (!linked(g)) { bl[nb] = GS(MSG_INSTALL_ONLY); bid[nb++] = FID_ONLY; }
+        else if (web_good(m->master)) { bl[nb] = GS(MSG_LOGIN_DOTS); bid[nb++] = FID_LOGIN; }
     }
     bl[nb] = GS(MSG_CANCEL); bid[nb++] = FID_CANCEL;
     bl[nb] = target ? GS(MSG_GO_ON_DOTS) : GS(MSG_SAVE); bid[nb++] = FID_OK;
@@ -644,6 +659,13 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize, BOOL pack
                 if (tree_pick(e, k ? GS(package ? MSG_THE_DISK_PACKAGE : MSG_THE_MASTER) : GS(MSG_THE_EMPTY_PARTITION), f->v[k], f->v[k], 256)) tag_set(str[k], w, GTST_String, (IPTR)f->v[k]);
                 break; }
             case FID_DATES: work->today = code == 1; break;
+            case FID_LOGIN: {                    /* for the address that is in use, and at once */
+                char user[WEB_LOGIN], pass[WEB_LOGIN];
+                BOOL had = web_login_get(m->master, user, pass);
+                if (!login_window(GS(MSG_THE_SAVED_LOGIN), user, pass, NULL)) break;
+                if (user[0]) { if (!web_login(m->master, user, pass)) ui_ask(w, GS(MSG_CANNOT_SAVE_THE_LOGIN), "", GS(MSG_OK)); }
+                else if (had) web_logout(m->master);
+                break; }
             case FID_NEVER:
                 for (i = 0; i < ng_n; i++) if (chk[i]->Flags & GFLG_SELECTED) work->share &= ~(1UL << i); else work->share |= 1UL << i;
                 tree_never(e, g->sys, work, &g->rep);

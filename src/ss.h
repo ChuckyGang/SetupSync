@@ -232,8 +232,11 @@ void  web_close(void);
  * address it is for, and never goes anywhere else. */
 #define WEB_LOGIN 64
 BOOL  web_login(const char *master, const char *user, const char *pass);     /* from now on, and saved */
-/* Asks for one; again: the server refused what is in user and pass.  FALSE: called off. */
-extern BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again);
+BOOL  web_login_get(const char *master, char *user, char *pass);             /* the one in use; FALSE: none */
+void  web_logout(const char *master);
+/* Asks for one; again: the server refused what is in user and pass.  FALSE: called off.
+ * keep: save it if the server takes it, else it is gone when the program ends. */
+extern BOOL (*web_ask)(const char *host, char *user, char *pass, BOOL again, BOOL *keep);
 BOOL  ms_id(const char *master, char *id, Report *rep);
 BOOL  ms_ground_begin(const char *master, char *id, Report *rep);
 BOOL  ms_ground_end(const char *master, BOOL good, Report *rep);
