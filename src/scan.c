@@ -20,6 +20,8 @@ typedef struct {
     SRec       *r, *k;
     BOOL        have_known;       /* k holds a record not passed yet    */
     BOOL        full, failed, own;
+    char *const *doubt;           /* these are read anyway              */
+    LONG        ndoubt;
     UBYTE      *buf;
     Report     *rep;
     ScanStats  *st;
@@ -75,6 +77,14 @@ static BOOL seek_known(Scan *s, const char *path)
         if (sc_next(&s->known, s->k) != 1) s->have_known = FALSE;    /* then all is read */
     }
     return FALSE;
+}
+
+/* The paths come in the order of the list. */
+static BOOL doubted(Scan *s, const char *path)
+{
+    int c = 1;
+    while (s->ndoubt && (c = ss_pathcmp(s->doubt[0], path)) < 0) { s->doubt++; s->ndoubt--; }
+    return s->ndoubt && !c;
 }
 
 static BOOL checksum(Scan *s, const char *full, ULONG *size, ULONG *crc)
@@ -157,7 +167,7 @@ static void walk(Scan *s, const char *rel)
             BOOL k = seek_known(s, r->path);
             s->st->files++;
             r->size = pi->size;
-            if (k && !s->full && s->k->type == REC_FILE && s->k->size == pi->size &&
+            if (k && !s->full && !doubted(s, r->path) && s->k->type == REC_FILE && s->k->size == pi->size &&
                 !ab_datecmp(&s->k->date, &pi->date)) {
                 r->crc = s->k->crc;
             } else if (!checksum(s, path, &r->size, &r->crc)) {
@@ -193,7 +203,7 @@ static void walk(Scan *s, const char *rel)
 }
 
 BOOL ss_scan(const char *sys, const char *known, const char *out,
-             const char *machine, BOOL full, BOOL own, Report *rep, ScanStats *st)
+             const char *machine, BOOL full, BOOL own, char *const *doubt, LONG n, Report *rep, ScanStats *st)
 {
     Scan *s = (Scan *)mem_alloc(sizeof(Scan));
     SHdr h;
@@ -201,7 +211,7 @@ BOOL ss_scan(const char *sys, const char *known, const char *out,
 
     memset(st, 0, sizeof(*st));
     if (!s) return FALSE;
-    s->rep = rep; s->st = st; s->full = full; s->own = own;
+    s->rep = rep; s->st = st; s->full = full; s->own = own; s->doubt = doubt; s->ndoubt = n;
     s->r = (SRec *)mem_alloc(sizeof(SRec));
     s->k = (SRec *)mem_alloc(sizeof(SRec));
     s->buf = (UBYTE *)mem_alloc(AB_CHUNK);

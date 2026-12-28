@@ -19,10 +19,10 @@
 
 #define TEMPLATE "STATUS/S,PUBLISH/S,UPDATE/S,UNDO/S,RESUME/S,HISTORY/S,VERIFY/S,UNLOCK/S,LIST/K," \
                  "MASTER/K,MACHINE/K,SYS/K,DATA/K,COMMENT/K,SKIP/K,ONLY/K,CONFLICT/K,PREVIEW/S,YES/S," \
-                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,DATES/K,HELP/S"
+                 "MANYDELETES/S,FORCE/S,FULL/S,XPK/K,SETUP/S,DEPLOY/S,TO/K,STARTER/S,DESCRIPTION/K,NEVER/K,ALLOW/K,SYNC/K,NOSYNC/K,TAKEOUT/K,PUTBACK/K,GROUND/S,DIFF/S,IGNORE/S,ROLLBACK/K,ALL/S,UNIGNORE/K,WHOLE/K,DATES/K,CLOCK/K,HELP/S"
 enum { A_STATUS, A_PUBLISH, A_UPDATE, A_UNDO, A_RESUME, A_HISTORY, A_VERIFY, A_UNLOCK, A_LIST,
        A_MASTER, A_MACHINE, A_SYS, A_DATA, A_COMMENT, A_SKIP, A_ONLY, A_CONFLICT, A_PREVIEW, A_YES,
-       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_DATES, A_HELP, A_COUNT };
+       A_MANY, A_FORCE, A_FULL, A_XPK, A_SETUP, A_DEPLOY, A_TO, A_STARTER, A_DESC, A_NEVER, A_ALLOW, A_SYNC, A_NOSYNC, A_TAKEOUT, A_PUTBACK, A_GROUND, A_DIFF, A_IGNORE, A_ROLLBACK, A_ALL, A_UNIGNORE, A_WHOLE, A_DATES, A_CLOCK, A_HELP, A_COUNT };
 
 static void outf(const char *fmt, ...)
 {
@@ -42,6 +42,7 @@ void cli_usage(void)
          "    [NEVER=<paths>] [ALLOW=<paths>]   never touch these, or do again\n"
          "    [SYNC=<groups>] [NOSYNC=<groups>] settings, see SetupSync SETUP\n"
          "    [DATES=ORIGINAL|TODAY]            of the files written here, also with DEPLOY\n"
+         "    [CLOCK=IGNORE|ASK]                a wrong clock, on a system from a disk package\n"
          "SetupSync STATUS                    what differs\n"
          "SetupSync PUBLISH [COMMENT=<text>]  send this machine's changes to the master\n"
          "SetupSync UPDATE                    fetch what the others changed\n"
@@ -54,7 +55,8 @@ void cli_usage(void)
          "                                    the ground install that all changes build on\n"
          "SetupSync DEPLOY TO=<partition> MACHINE=<name> MASTER=<directory> [GROUND]\n"
          "                                    install it on an empty partition, then all changes\n"
-         "                                    since; GROUND: without them (UPDATE fetches them later)\n");
+         "                                    since; GROUND: without them (UPDATE fetches them later)\n"
+         "SetupSync DEPLOY TO=<partition> MASTER=<disk package>   the same, from a disk package\n");
     outf("SetupSync TAKEOUT=<what>            take files out of the master; no machine loses them\n"
          "SetupSync PUTBACK=<what>            put them in again\n"
          "SetupSync DIFF                      what this machine has and the master does not\n"
@@ -319,6 +321,10 @@ static BOOL machine_args(SIPTR *a, Machine *m, Report *rep)
         if (strlen((char *)a[A_MASTER]) >= sizeof(m->master)) { rep_msg(rep, RL_ERROR, GS(MSG_THE_PATH_OF_THE_MASTER_IS_TOO)); return FALSE; }
         ab_strlcpy(m->master, (char *)a[A_MASTER], sizeof(m->master));
     }
+    if (a[A_CLOCK]) {
+        m->clock = !ab_stricmp((char *)a[A_CLOCK], "IGNORE") ? CK_IGNORE : CK_ASK;
+        if (m->clock == CK_ASK && ab_stricmp((char *)a[A_CLOCK], "ASK")) { rep_msg(rep, RL_ERROR, GS(MSG_CLOCK_MUST_BE_IGNORE_OR_ASK)); return FALSE; }
+    }
     if (a[A_DATES]) {
         m->today = !ab_stricmp((char *)a[A_DATES], "TODAY");
         if (!m->today && ab_stricmp((char *)a[A_DATES], "ORIGINAL")) { rep_msg(rep, RL_ERROR, GS(MSG_DATES_MUST_BE_ORIGINAL_OR)); return FALSE; }
@@ -359,7 +365,6 @@ static LONG run(SIPTR *a, Report *rep)
     char clock[24];
     const char *c = (const char *)a[A_CONFLICT];
 
-    if (!ss_clock(clock)) rep_msg(rep, RL_WARN, GS(MSG_THE_CLOCK_IS_NOT_SET_SHELL), clock);
     if (a[A_DEPLOY] && !a[A_TO]) { rep_msg(rep, RL_ERROR, GS(MSG_DEPLOY_NEEDS_TO_PARTITION)); return rc; }
     sys = a[A_DEPLOY] ? (char *)a[A_TO] : a[A_SYS] ? (char *)a[A_SYS] : SS_DEFAULT_SYS;
     if (!*sys) { rep_msg(rep, RL_ERROR, GS(MSG_SYS_IS_NEEDED)); return rc; }
@@ -369,7 +374,12 @@ static LONG run(SIPTR *a, Report *rep)
     mc = mc_load(&m, data);
     if (mc < 0) { rep_msg(rep, RL_ERROR, GS(MSG_THE_MACHINE_S_SETTINGS_IN), data); return rc; }
     if (a[A_DEPLOY] && !ss_empty(sys, rep)) return rc;
+    if (a[A_DEPLOY] && !a[A_MACHINE] && a[A_MASTER]) {      /* a disk package has a name of its own */
+        PkInfo pk;
+        if (ms_package_info((char *)a[A_MASTER], &pk, NULL) > 0) mc_setname(&m, pk.name);
+    }
     if (!machine_args(a, &m, rep)) return rc;
+    if (!ss_clock(clock) && !mc_noclock(&m)) rep_msg(rep, RL_WARN, GS(MSG_THE_CLOCK_IS_NOT_SET_SHELL), clock);
     if (a[A_SETUP]) {
         if (!m.name[0]) { rep_msg(rep, RL_ERROR, GS(MSG_GIVE_THIS_MACHINE_A_NAME)); return rc; }
         if (!mc_save(&m, data)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_WRITE_THE_SETTINGS_IN_2), data); return rc; }
@@ -446,7 +456,7 @@ static LONG run(SIPTR *a, Report *rep)
     view = a[A_IGNORE] || a[A_DIFF] ? V_DIFF : a[A_PUBLISH] ? V_PUBLISH : a[A_UPDATE] || a[A_DEPLOY] || a[A_ROLLBACK] ? V_UPDATE : V_STATUS;
     if (view != V_STATUS && !m.name[0]) { rep_msg(rep, RL_ERROR, GS(MSG_THIS_MACHINE_HAS_NO_NAME_YET_2)); return rc; }
     if (view != V_STATUS && a[A_PREVIEW] == 0 && !a[A_DIFF]) {
-        BOOL told = a[A_MACHINE] || a[A_DESC] || a[A_MASTER] || a[A_SYNC] || a[A_NOSYNC] || a[A_NEVER] || a[A_ALLOW] || a[A_DATES];
+        BOOL told = a[A_MACHINE] || a[A_DESC] || a[A_MASTER] || a[A_SYNC] || a[A_NOSYNC] || a[A_NEVER] || a[A_ALLOW] || a[A_DATES] || a[A_CLOCK];
         if ((mc == 0 || told) && !mc_save(&m, s.data)) { rep_msg(rep, RL_ERROR, GS(MSG_CANNOT_WRITE_THE_SETTINGS_IN_2), s.data); return rc; }
         if (!ms_machine(s.master, &m, 0, FALSE)) {
             rep_msg(rep, RL_ERROR, GS(MSG_THE_MASTER_KNOWS_ANOTHER_2), m.name);
@@ -490,7 +500,7 @@ static LONG run(SIPTR *a, Report *rep)
     }
     if (a[A_ROLLBACK] && a[A_ALL] && !ss_revert(&s)) return RETURN_ERROR;
     if (!ss_update(&s, &p, &failed)) return RETURN_ERROR;
-    if (catchup && s.latest > 1) {
+    if (catchup && s.latest > s.cur) {
         LONG more = 0;
         outf(GS(MSG_NOW_THE_CHANGES_SINCE_THE_2));
         if (!ss_catchup(&s, &p, sys, data, &m, rep, NULL, &more)) { rep_msg(rep, RL_ERROR, GS(MSG_THE_GROUND_INSTALL_IS_THERE_THE), sys); return RETURN_ERROR; }

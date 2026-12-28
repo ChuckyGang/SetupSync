@@ -38,12 +38,12 @@
 
 #define MAX_LINES 1000
 #define NINFO     4
-#define NBUTTONS  13
+#define NBUTTONS  14
 #define NCOLS     5
 
-enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_STOP,
+enum { GID_CHECK = 1, GID_PUBLISH, GID_UPDATE, GID_ROLL, GID_SETTINGS, GID_DIFF, GID_NEW, GID_STARTER, GID_MASTER, GID_SYSTEM, GID_HISTORY, GID_ABOUT, GID_PACKAGE, GID_STOP,
        GID_INFO, GID_LOG };
-enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_GROUP = 220 };
+enum { FID_TARGET = 200, FID_NAME, FID_DESC, FID_MASTER, FID_PICKTARGET, FID_PICKMASTER, FID_NEVER, FID_OK, FID_CANCEL, FID_DATES, FID_ONLY, FID_PACKAGE, FID_CLOCK, FID_GROUP = 220 };
 
 struct Line { struct Node node; char text[1]; };
 
@@ -62,6 +62,7 @@ struct Gui {
     BOOL           package;                 /* a disk package: fetching only */
     BOOL           only;                    /* not set up, only here to install others */
     BOOL           go_new;                  /* New machine comes next */
+    BOOL           go_package;              /* Deploy disk package comes next */
     char           from[256];               /* the master for that */
     const char    *home;                    /* the system it was started for */
     LONG           known;                   /* the master's revision when last seen, -1 = not yet */
@@ -269,7 +270,7 @@ static BOOL clock_ok(struct Gui *g)
 {
     char t[24];
     show_clock(g);
-    return ss_clock(t) || ui_ask(g->win, GS(MSG_THE_CLOCK_IS_NOT_SET), t, GS(MSG_GO_ON_ANYWAY_CANCEL)) == 1;
+    return ss_clock(t) || mc_noclock(&g->m) || ui_ask(g->win, GS(MSG_THE_CLOCK_IS_NOT_SET), t, GS(MSG_GO_ON_ANYWAY_CANCEL)) == 1;
 }
 
 /* Collect the messages, in lines a requester can show. */
@@ -338,7 +339,7 @@ static void set_buttons(struct Gui *g)
     LONG i;
     for (i = 0; i < NBUTTONS; i++) {
         LONG id = GID_CHECK + i;
-        BOOL can = id == GID_SETTINGS || id == GID_ABOUT || (id == GID_SYSTEM && ab_stricmp(g->sys, g->home)) ||
+        BOOL can = id == GID_SETTINGS || id == GID_ABOUT || id == GID_PACKAGE || (id == GID_SYSTEM && ab_stricmp(g->sys, g->home)) ||
                    (id == GID_NEW && g->only && !linked(g)) ||
                    (linked(g) && !(g->package && (id == GID_PUBLISH || id == GID_STARTER || id == GID_MASTER)) && (id == GID_STARTER ? !g->ground : g->known != 0));
         can = id == GID_STOP ? g->busy : can && !g->busy;
@@ -447,20 +448,22 @@ static BOOL master_there(struct Window *w, const char *path)
 }
 
 /* The form.  target NULL: the settings in m.  Else a new machine: only name,
- * description and master, and target gets the partition. */
-static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
+ * description and master, and target gets the partition.  package: that from a disk
+ * package, which has the name. */
+static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize, BOOL package)
 {
     static const UWORD labels[NFIELDS] = { MSG_PARTITION, MSG_NAME, MSG_DESCRIPTION, MSG_MASTER_2 };
     const TreeEnv *e = &g->e;
     Machine *work = (Machine *)mem_alloc(sizeof(Machine));
     Fields *f = (Fields *)mem_alloc(sizeof(Fields));
-    struct Gadget *gl = NULL, *prev, *str[NFIELDS] = { 0 }, *chk[16];
+    struct Gadget *gl = NULL, *prev, *str[NFIELDS] = { 0 }, *chk[16], *quiet = NULL;
     struct NewGadget ng;
     struct Window *w = NULL;
     UWORD pad = 4, ww, iw, y, lw, pw, rh, bw, i, ng_n = 0, head_y = 0;
-    BOOL ok = FALSE, done = FALSE;
+    BOOL ok = FALSE, done = FALSE, noclock = FALSE;
     const char *bl[4];
     UWORD bid[4], nb = 0;
+    PkInfo pk;
     const char *dates[3];
 
     if (!work || !f) goto out;
@@ -468,7 +471,8 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
     if (target) ab_strlcpy(f->v[0], target, 256);
     ab_strlcpy(f->v[1], m->name, 256); ab_strlcpy(f->v[2], m->desc, 256); ab_strlcpy(f->v[3], m->master, 256);
 
-    lw = (UWORD)(textw(g, GS(labels[2])) + 12);
+    lw = (UWORD)(textw(g, GS(package ? MSG_DISK_PACKAGE : labels[2])) + 12);
+    if (package && textw(g, GS(MSG_INSTALL_TO)) + 12 > lw) lw = (UWORD)(textw(g, GS(MSG_INSTALL_TO)) + 12);
     pw = (UWORD)(textw(g, GS(MSG_PICK)) + 16);
     rh = (UWORD)(e->fh + 6);
     ww = 560;
@@ -483,9 +487,10 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
     for (i = target ? 0 : 1; i < NFIELDS; i++) {
         BOOL pick = i == 0 || i == 3;
         static const UWORD max[NFIELDS] = { 255, 31, 79, 255 };
+        if (package && !pick) continue;
         ng.ng_LeftEdge = e->bor_l + pad + lw; ng.ng_TopEdge = y;
         ng.ng_Width = iw - 2 * pad - lw - (pick ? pw + pad : 0); ng.ng_Height = rh;
-        prev = str[i] = mk(prev, &ng, STRING_KIND, GS(labels[i]), (UWORD)(FID_TARGET + i), PLACETEXT_LEFT,
+        prev = str[i] = mk(prev, &ng, STRING_KIND, GS(!package ? labels[i] : i ? MSG_DISK_PACKAGE : MSG_INSTALL_TO), (UWORD)(FID_TARGET + i), PLACETEXT_LEFT,
                            GTST_String, (IPTR)f->v[i], GTST_MaxChars, max[i]);
         if (pick) {
             ng.ng_LeftEdge += ng.ng_Width + pad; ng.ng_Width = pw;
@@ -510,6 +515,18 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
                                GTCB_Checked, !(m->share & (1UL << i)), 0, 0);
         }
         y += half * ch + pad;
+        if (g->package) {
+            noclock = mc_noclock(m);
+            ng.ng_LeftEdge = (WORD)(e->bor_l + pad); ng.ng_TopEdge = (WORD)y; ng.ng_Width = 26; ng.ng_Height = 11;
+            prev = quiet = mk(prev, &ng, CHECKBOX_KIND, GS(MSG_DO_NOT_ASK_ABOUT_THE_CLOCK), FID_CLOCK, PLACETEXT_RIGHT, GTCB_Checked, noclock, 0, 0);
+            y += ch + pad;
+        }
+        /* a row of its own, if the screen has room; the main window has the button too */
+        if (!linked(g) && y + 2 * (e->fh + 4 + pad) + e->bor_b <= e->scr->Height) {
+            ng.ng_LeftEdge = (WORD)(e->bor_l + pad); ng.ng_TopEdge = (WORD)y; ng.ng_Width = iw - 2 * pad; ng.ng_Height = e->fh + 4;
+            prev = mk(prev, &ng, BUTTON_KIND, GS(MSG_DEPLOY_DISK_PACKAGE), FID_PACKAGE, PLACETEXT_IN, 0, 0, 0, 0);
+            y += e->fh + 4 + pad;
+        }
         bl[nb] = GS(MSG_NEVER_TOUCH); bid[nb++] = FID_NEVER;
         if (!linked(g)) { bl[nb] = GS(MSG_INSTALL_ONLY); bid[nb++] = FID_ONLY; }
     }
@@ -525,7 +542,7 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
         ui_ask(g->win, GS(MSG_THE_SCREEN_IS_TOO_SMALL_FOR), target ? "DEPLOY" : "SETUP", GS(MSG_OK));
         goto out;
     }
-    if (prev) w = open_window(g, target ? GS(MSG_A_NEW_MACHINE_ON_AN_EMPTY) : GS(MSG_THIS_MACHINE), ww, (UWORD)(y + e->fh + 4 + pad + e->bor_b), gl);
+    if (prev) w = open_window(g, package ? GS(MSG_A_DISK_PACKAGE_ON_AN_EMPTY) : target ? GS(MSG_A_NEW_MACHINE_ON_AN_EMPTY) : GS(MSG_THIS_MACHINE), ww, (UWORD)(y + e->fh + 4 + pad + e->bor_b), gl);
     if (!w) goto out;
 #define HEAD() if (head_y) { SetAPen(w->RPort, g->pen[TEXTPEN]); SetDrMd(w->RPort, JAM1); Move(w->RPort, e->bor_l + pad, head_y + e->baseline); \
                              Text(w->RPort, (CONST_STRPTR)GS(MSG_DO_NOT_SYNC_THESE_THIS_MACHINE), strlen(GS(MSG_DO_NOT_SYNC_THESE_THIS_MACHINE))); }
@@ -542,13 +559,14 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
             if (cls == IDCMP_REFRESHWINDOW) { GT_BeginRefresh(w); HEAD(); GT_EndRefresh(w, TRUE); continue; }
             if (cls != IDCMP_GADGETUP) continue;
             for (i = target ? 0 : 1; i < NFIELDS; i++) {
+                if (!str[i]) continue;
                 ab_strlcpy(f->v[i], (const char *)((struct StringInfo *)str[i]->SpecialInfo)->Buffer, 256);
                 ab_trim(f->v[i]);
             }
             switch (gad->GadgetID) {
             case FID_PICKTARGET: case FID_PICKMASTER: {
                 LONG k = gad->GadgetID == FID_PICKTARGET ? 0 : 3;
-                if (tree_pick(e, k ? GS(MSG_THE_MASTER) : GS(MSG_THE_EMPTY_PARTITION), f->v[k], f->v[k], 256)) tag_set(str[k], w, GTST_String, (IPTR)f->v[k]);
+                if (tree_pick(e, k ? GS(package ? MSG_THE_DISK_PACKAGE : MSG_THE_MASTER) : GS(MSG_THE_EMPTY_PARTITION), f->v[k], f->v[k], 256)) tag_set(str[k], w, GTST_String, (IPTR)f->v[k]);
                 break; }
             case FID_DATES: work->today = code == 1; break;
             case FID_NEVER:
@@ -559,15 +577,24 @@ static BOOL form(struct Gui *g, Machine *m, char *target, ULONG tsize)
                 if (f->v[3][0]) ab_strlcpy(g->from, f->v[3], sizeof(g->from));
                 g->only = g->go_new = done = TRUE;
                 break;
+            case FID_PACKAGE: g->only = g->go_package = done = TRUE; break;
             case FID_CANCEL: done = TRUE; break;
             case FID_OK:
                 if (target && !f->v[0][0]) { ui_ask(w, GS(MSG_WHICH_PARTITION), "", GS(MSG_OK)); break; }
+                if (package) {
+                    if (!f->v[3][0]) { ui_ask(w, GS(MSG_WHERE_IS_THE_DISK_PACKAGE), "", GS(MSG_OK)); break; }
+                    if (!ab_stricmp(f->v[0], f->v[3])) { ui_ask(w, GS(MSG_THE_PACKAGE_CANNOT_BE_INSTALLED_ON), f->v[3], GS(MSG_OK)); break; }
+                    if (ab_strchr(f->v[3], '/') && !ab_strnicmp(f->v[3], "http", 4)) { ui_ask(w, GS(MSG_NOT_FROM_THE_WEB_YET), f->v[3], GS(MSG_OK)); break; }
+                    if (ms_package_info(f->v[3], &pk, NULL) <= 0) { ui_ask(w, pk.last < 0 ? GS(MSG_THE_DISK_PACKAGE_IS_DAMAGED) : GS(MSG_THERE_IS_NO_DISK_PACKAGE_IN), f->v[3], GS(MSG_OK)); break; }
+                    ab_strlcpy(f->v[1], pk.name, 256);
+                }
                 if (!mc_setname(work, f->v[1])) { ui_ask(w, GS(MSG_THE_NAME_NEEDS_1_TO_31), "", GS(MSG_OK)); break; }
                 ab_strlcpy(work->desc, f->v[2], sizeof(work->desc));
                 if (!f->v[3][0]) { ui_ask(w, GS(MSG_WHERE_IS_THE_MASTER_A_DRAWER_ON), "", GS(MSG_OK)); break; }
                 if (!master_there(w, f->v[3])) break;
                 ab_strlcpy(work->master, f->v[3], sizeof(work->master));
                 for (i = 0; i < ng_n; i++) if (chk[i]->Flags & GFLG_SELECTED) work->share &= ~(1UL << i); else work->share |= 1UL << i;
+                if (quiet && ((quiet->Flags & GFLG_SELECTED) != 0) != noclock) work->clock = noclock ? CK_ASK : CK_IGNORE;
                 *m = *work;
                 if (target) ab_strlcpy(target, f->v[0], tsize);
                 ok = done = TRUE;
@@ -595,7 +622,7 @@ static BOOL save_machine(struct Gui *g)
 
 static BOOL settings(struct Gui *g)
 {
-    BOOL ok = form(g, &g->m, NULL, 0) && save_machine(g);
+    BOOL ok = form(g, &g->m, NULL, 0, FALSE) && save_machine(g);
     if (ok) { add_line(g, GS(MSG_THE_SETTINGS_ARE_SAVED)); look_master(g); }
     show_info(g);
     return ok;
@@ -605,7 +632,7 @@ static BOOL settings(struct Gui *g)
 static void begin(struct Gui *g)
 {
     load_system(g);
-    if (!linked(g) && !settings(g)) add_line(g, g->go_new ? GS(MSG_INSTALL_ONLY_THIS_SYSTEM_IS) : GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR));
+    if (!linked(g) && !settings(g)) add_line(g, g->go_new || g->go_package ? GS(MSG_INSTALL_ONLY_THIS_SYSTEM_IS) : GS(MSG_PRESS_SETTINGS_FIRST_A_NAME_FOR));
 }
 
 /* ---- the work ------------------------------------------------------------------------------- */
@@ -880,7 +907,7 @@ static BOOL work(struct Gui *g, LONG what, const char *sys, Machine *m, BOOL gro
         if (all) g->known = s.cur;
         gr_phase(GS(MSG_STEP_1_OF_2_FETCHING));
         ok = ss_update(&s, &p, &failed);
-        if (ok && catchup && s.latest > 1) {
+        if (ok && catchup && s.latest > s.cur) {
             LONG more = 0;
             rep_msg(&g->rep, RL_INFO, GS(MSG_NOW_THE_CHANGES_SINCE_THE));
             ok = ss_catchup(&s, &p, sys, NULL, m, &g->rep, gr_phase, &more);
@@ -1004,7 +1031,7 @@ static void new_machine(struct Gui *g)
     mc_init(m);
     target[0] = 0;
     ab_strlcpy(m->master, linked(g) ? g->m.master : g->from, sizeof(m->master));
-    if (form(g, m, target, sizeof(target))) {
+    if (form(g, m, target, sizeof(target), FALSE)) {
         ab_strlcpy(g->from, m->master, sizeof(g->from));
         busy(g, TRUE, GS(MSG_LOOKING_AT_THE_PARTITION));
         if (!plat_exists(target)) { rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_FIND), target); ok = FALSE; }
@@ -1014,7 +1041,7 @@ static void new_machine(struct Gui *g)
             char id[ID_LEN];
             LONG cur = ms_current(m->master, &g->rep), all = 2;
             ok = cur >= 0 && ms_id(m->master, id, &g->rep);
-            if (ok && id[0] && cur > 1) {
+            if (ok && id[0] && cur > 1 && !ms_package(m->master)) {
                 char n[24];
                 snprintf(n, sizeof(n), "%ld", (long)cur);
                 all = ui_ask(g->win, GS(MSG_THE_MASTER_IS_AT_REVISION_CATCH), n, GS(MSG_CATCH_UP_ALL_GROUND_ONLY_CANCEL));
@@ -1023,6 +1050,30 @@ static void new_machine(struct Gui *g)
             if (ok && work(g, W_DEPLOY, target, m, id[0] != 0, all == 1)) offer_wipe(g);
         }
         if (!ok) finished(g, FALSE);
+    }
+    mem_free(m);
+}
+
+/* The same from a disk package: it is always installed at its newest release, and this
+ * system's own settings have nothing to do with it. */
+static void deploy_package(struct Gui *g)
+{
+    Machine *m = (Machine *)mem_alloc(sizeof(Machine));
+    static char target[256];
+    char id[ID_LEN];
+    BOOL ok;
+    if (!m) return;
+    mc_init(m);
+    target[0] = 0;
+    if (g->package) ab_strlcpy(m->master, g->m.master, sizeof(m->master));
+    if (form(g, m, target, sizeof(target), TRUE) && (mc_noclock(m) || clock_ok(g))) {
+        busy(g, TRUE, GS(MSG_LOOKING_AT_THE_PARTITION));
+        if (!plat_exists(target)) { rep_msg(&g->rep, RL_ERROR, GS(MSG_CANNOT_FIND), target); ok = FALSE; }
+        else ok = ss_empty(target, &g->rep) && ms_id(m->master, id, &g->rep);
+        if (ok) rep_msg(&g->rep, RL_INFO, GS(MSG_RELEASE_OF_IS_INSTALLED), (long)ms_package(m->master), m->name, target);
+        busy(g, FALSE, NULL);
+        if (ok) work(g, W_DEPLOY, target, m, id[0] != 0, FALSE);
+        else finished(g, FALSE);
     }
     mem_free(m);
 }
@@ -1115,7 +1166,7 @@ static BOOL build_main(struct Gui *g)
 {
     static const UWORD label[NBUTTONS] = { MSG_CHECK, MSG_PUBLISH_2, MSG_UPDATE_2, MSG_ROLL_BACK, MSG_SETTINGS,
                                                  MSG_CREATE_DIFF, MSG_NEW_MACHINE, MSG_GROUND, MSG_MASTER_3,
-                                                 MSG_SYSTEM_2, MSG_HISTORY, MSG_ABOUT, MSG_STOP };
+                                                 MSG_SYSTEM_2, MSG_HISTORY, MSG_ABOUT, MSG_DEPLOY_DISK, MSG_STOP };
     const TreeEnv *e = &g->e;
     struct Gadget *prev;
     struct NewGadget ng;
@@ -1197,12 +1248,13 @@ int gui_run(const char *sys)
     draw_bar(g);
     set_status(g, GS(MSG_READY));
     show_clock(g);
-    { char t[24]; if (!ss_clock(t)) ui_ask(g->win, GS(MSG_THE_CLOCK_IS_NOT_SET), t, GS(MSG_OK)); }
+    { char t[24], data[AB_PATHLEN]; data_dir(g, data); if (mc_load(&g->m, data) < 0) mc_init(&g->m); if (!ss_clock(t) && !mc_noclock(&g->m)) ui_ask(g->win, GS(MSG_THE_CLOCK_IS_NOT_SET), t, GS(MSG_OK)); }
     begin(g);
 
     while (!g->quit) {
         struct IntuiMessage *m;
         if (g->go_new) { g->go_new = FALSE; if (clock_ok(g)) new_machine(g); continue; }
+        if (g->go_package) { g->go_package = FALSE; deploy_package(g); continue; }
         WaitPort(g->win->UserPort);
         while (!g->quit && (m = GT_GetIMsg(g->win->UserPort)) != NULL) {
             ULONG cls = m->Class;
@@ -1220,6 +1272,7 @@ int gui_run(const char *sys)
                 case GID_SETTINGS: settings(g); break;
                 case GID_SYSTEM:   choose_system(g); break;
                 case GID_NEW:      if (clock_ok(g)) new_machine(g); break;
+                case GID_PACKAGE:  deploy_package(g); break;
                 case GID_HISTORY:  history(g); break;
                 case GID_ABOUT:    about(g); break;
                 case GID_MASTER:   if (clock_ok(g)) master(g); break;

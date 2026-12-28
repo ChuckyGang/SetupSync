@@ -80,11 +80,16 @@ extern const Group ss_groups[];   /* ends with name NULL */
 typedef struct {
     char  name[32], desc[80], id[12], master[256];
     ULONG share;                  /* bit per group: 1 = synced */
+    UBYTE clock;                  /* CK_..., only for a system from a disk package */
     BOOL  today;                  /* files written here get today's date, not their original one */
     LONG  nnever;
     char  never[MAXNEVER][160];
 } Machine;
+#define CK_PACKAGE 0              /* as the package says */
+#define CK_IGNORE  1
+#define CK_ASK     2
 void  mc_init(Machine *m);
+BOOL  mc_noclock(const Machine *m);           /* a wrong clock is nothing to ask about */
 BOOL  mc_setname(Machine *m, const char *name);    /* FALSE = not a valid name */
 LONG  mc_group(const char *name);              /* -1 = no such group */
 BOOL  mc_never(Machine *m, const char *path);
@@ -124,9 +129,10 @@ typedef struct {
  * sync (or NULL / not existing): files with the size and date they had
  * there keep its checksum and are not read, unless full.  own: also the files
  * in mode LOCAL, marked SRF_STARTER.  FALSE: the scan
- * is not complete and must not be used. */
+ * is not complete and must not be used.
+ * doubt: n paths, in order: these are read even if they look the same. */
 BOOL  ss_scan(const char *sys, const char *known, const char *out,
-              const char *machine, BOOL full, BOOL own, Report *rep, ScanStats *st);
+              const char *machine, BOOL full, BOOL own, char *const *doubt, LONG n, Report *rep, ScanStats *st);
 
 /* ---- compare.c ----------------------------------------------------------- */
 #define CH_NONE     0
@@ -176,6 +182,11 @@ LONG  ms_current(const char *master, Report *rep);
 /* A disk package, from which one only fetches: its last release.  0 = no, a master;
  * -1 = damaged. */
 LONG  ms_package(const char *master);
+#define PK_LINE    300
+#define PK_PATH    160
+#define PK_IGNORES 64
+typedef struct { LONG last; char name[32]; BOOL noclock; } PkInfo;
+LONG  ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *path));
 /* Read all data of a revision and check it. */
 BOOL  ms_verify(const char *master, ULONG rev, Report *rep);
 

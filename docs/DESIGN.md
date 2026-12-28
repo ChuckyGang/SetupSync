@@ -550,5 +550,8 @@ A way to give a whole disk to others (PACKAGE.md; files in FORMAT.md).
 * **The program only fetches from a package.** `ms_package()` knows one by its `Package` file;
   `ms_lock()` refuses it, so nothing that changes a master can start, and no machine is noted
   there. The current revision is the last one `Package` names.
-* Still to do in the program: *Deploy disk package...*, the package's ignore list, then HTTP
-  with an optional login.
+* **A new disk gets the newest release at once**, not the first one and then the changes: every
+  release has the whole disk, and files on the package's ignore list would stay at release 1.
+* **The clock may be wrong or missing.** Releases are numbers. What an update is about to replace
+  is read whatever its date says; normal machines trust size and date, as before.
+* Still to do in the program: HTTP with an optional login.

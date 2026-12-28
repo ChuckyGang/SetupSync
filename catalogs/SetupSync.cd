@@ -1334,3 +1334,42 @@ The disk package %s is damaged, or made for a newer SetupSync
 ;
 MSG_THIS_IS_A_DISK_PACKAGE_ONLY
 %s is a disk package: you can fetch from it, but not publish to it or change it
+;
+MSG_DEPLOY_DISK
+Deploy disk...
+;
+MSG_DEPLOY_DISK_PACKAGE
+Deploy disk package...
+;
+MSG_A_DISK_PACKAGE_ON_AN_EMPTY
+A disk package, on an empty partition
+;
+MSG_INSTALL_TO
+Install to:
+;
+MSG_DISK_PACKAGE
+Disk package:
+;
+MSG_THE_DISK_PACKAGE
+The disk package
+;
+MSG_WHERE_IS_THE_DISK_PACKAGE
+Where is the disk package? It is a drawer with a file "Package" in it.
+;
+MSG_THE_PACKAGE_CANNOT_BE_INSTALLED_ON
+%s is the disk package itself.\nChoose an empty partition to install it to.
+;
+MSG_NOT_FROM_THE_WEB_YET
+%s\n\nThis version cannot fetch a disk package from the web yet.\nCopy it to a drawer first.
+;
+MSG_THERE_IS_NO_DISK_PACKAGE_IN
+There is no disk package in %s
+;
+MSG_RELEASE_OF_IS_INSTALLED
+Release %ld of %s, to be installed on %s
+;
+MSG_DO_NOT_ASK_ABOUT_THE_CLOCK
+Do not ask about a clock that is not set
+;
+MSG_CLOCK_MUST_BE_IGNORE_OR_ASK
+CLOCK must be IGNORE or ASK

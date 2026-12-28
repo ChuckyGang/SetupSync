@@ -6,7 +6,7 @@ import os, sys, shutil, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import ssformat
 GUI, CLI = HERE + '/../host/setupsync-gui', HERE + '/../host/setupsync'
-CHECK, PUBLISH, UPDATE, ROLL, SETTINGS, DIFF, NEW, STARTER, MASTER, SYSTEM, HISTORY, ABOUT, STOP = range(1, 14)
+CHECK, PUBLISH, UPDATE, ROLL, SETTINGS, DIFF, NEW, STARTER, MASTER, SYSTEM, HISTORY, ABOUT, PACKAGE, STOP = range(1, 15)
 OPEN, ALL, NONE, CANCEL, DONE, PATH, BOTH, NEVER, COMMENT = range(402, 411)
 LEFT, RIGHT, UP, DOWN, SPACE = 257, 258, 261, 262, 32
 shots = os.environ.get('SHOTS'); W = tempfile.mkdtemp(prefix='ssg-', dir='/tmp'); N = [0]
@@ -36,7 +36,7 @@ put(a + '/T/junk', 'junk')
 
 # no settings yet: that window is there by itself; without a master only Settings and About can be pressed
 def grey(out): return {int(l.split('id=')[1].split()[0]) for l in out.split('\n') if 'gad id=' in l and 'BUTTON' in l.upper() and l.endswith('DISABLED')}
-out = gui(a, shot('first'), 'expect This machine', gad(208), shot('main_first'), 'expect Press Settings'); assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT}, out
+out = gui(a, shot('first'), 'expect This machine', gad(208), shot('main_first'), 'expect Press Settings'); assert grey(out) == set(range(1, 15)) - {SETTINGS, ABOUT, PACKAGE}, out
 gui(a, gad(208), gad(SETTINGS), 'expect This machine', gad(208), gad(PUBLISH), gad(SYSTEM), 'expect Press Settings')
 
 # the clock is in sight; one that is not set is told at the start and before something is written
@@ -52,8 +52,8 @@ t = get(a + '/S/SetupSync/Machine')
 assert 'Name=A\n' in t and 'Sync=CPU\n' in t and 'NoSync=Network\n' in t and 'Never=Private\n' in t, t
 assert os.path.isdir(W + '/nas/os') and 'Machine: A - The first one' in out, out
 # an empty master: only the ground install makes sense
-assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER} and 'The master is empty' in out, out
-out = gui(a, shot('main_empty')); assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER} and 'The master is empty' in out, out
+assert grey(out) == set(range(1, 15)) - {SETTINGS, ABOUT, PACKAGE, STARTER} and 'The master is empty' in out, out
+out = gui(a, shot('main_empty')); assert grey(out) == set(range(1, 15)) - {SETTINGS, ABOUT, PACKAGE, STARTER} and 'The master is empty' in out, out
 os.rename(W + '/nas/os', W + '/nas/away'); out = gui(a); assert grey(out) == {STOP} and 'annot find' in out, out; os.rename(W + '/nas/away', W + '/nas/os')      # not there: nobody knows
 print('ok   settings, buttons')
 
@@ -224,7 +224,7 @@ z = W + '/fresh'; put(z + '/C/x', 'x'); out = gui(a, gad(SYSTEM), 'set %d %s' % 
 out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, z), gad(DONE), 'set 201 Z', 'set 203 ' + W + '/nas/os', gad(207), 'expect settings are saved'); assert 'Machine: Z' in out and grey(out) == {STOP, STARTER}, out
 cli('SETUP', 'SYS=' + a, 'DESCRIPTION=' + 'long words ' * 7); gui(a, shot('long_name'))
 new = W + '/nas/new'; os.makedirs(new); y = W + '/ym'; put(y + '/C/x', 'x'); put(y + '/Libs/version.library', b'version 45.1 (1.1.2005)'); cli('SETUP', 'SYS=' + y, 'MACHINE=Y', 'MASTER=' + new)
-out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, y), gad(DONE)); assert 'Machine: Y' in out and grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, STARTER, SYSTEM}, out      # and back from there
+out = gui(a, gad(SYSTEM), 'set %d %s' % (PATH, y), gad(DONE)); assert 'Machine: Y' in out and grey(out) == set(range(1, 15)) - {SETTINGS, ABOUT, PACKAGE, STARTER, SYSTEM}, out      # and back from there
 out = gui(y, gad(STARTER), 'gad Go on', gad(DONE), 'expect The ground install is on the master', 'gad OK'); assert grey(out) == {STOP, STARTER}, out; assert grey(gui(y)) == {STOP, STARTER}
 # after a new machine: the settings of the system it was made from stay, or go with all that is known
 t1, t2 = W + '/t1', W + '/t2'; os.makedirs(t1); os.makedirs(t2); had = get(y + '/S/SetupSync/Machine'); reg = new + '/Machines/Y.txt'; assert os.path.exists(reg)
@@ -236,9 +236,32 @@ gui(y, 'expect This machine', 'set 201 Y', 'set 203 ' + new, gad(207), 'expect s
 q = W + '/tool'; put(q + '/C/x', 'x'); t3, t4 = W + '/t3', W + '/t4'; os.makedirs(t3); os.makedirs(t4); ONLY = 210
 out = gui(q, 'expect This machine', shot('only'), 'set 203 ' + new, gad(ONLY), 'expect A new machine', shot('only_new'), 'set 200 ' + t3, 'set 201 T3', gad(207), 'gad Catch up all', gad(DONE), 'expect is ready', 'gad OK',
           gad(NEW), 'expect A new machine', 'set 200 ' + t4, 'set 201 T4', gad(207), 'gad Ground only', gad(DONE), 'expect is ready', 'gad OK', shot('only_main'))
-assert grey(out) == set(range(1, 14)) - {SETTINGS, ABOUT, NEW} and 'Wipe' not in out and not os.path.exists(q + '/S'), out
+assert grey(out) == set(range(1, 15)) - {SETTINGS, ABOUT, PACKAGE, NEW} and 'Wipe' not in out and not os.path.exists(q + '/S'), out
 assert get(t3 + '/C/new') == 'n' and not get(t4 + '/C/new') and get(t4 + '/C/x') == 'x' and 'Name=T4' in get(t4 + '/S/SetupSync/Machine') and new in get(t4 + '/S/SetupSync/Machine')
 out = gui(q, gad(ONLY), 'expect A new machine', gad(208)); assert NEW not in grey(out) and not os.path.exists(q + '/S'), out
 assert 'Install only' not in gui(y, gad(SETTINGS), 'dump', gad(208))
 print('ok   small screens, other system, wipe, install only')
+
+# a disk package: installed from a system that is not set up, then only fetched from
+def pack(): p = subprocess.run([sys.executable, '-B', HERE + '/../tools/package.py', W + '/pk.cfg', 'release', '--yes', '-m', 'x'], capture_output=True); assert p.returncode == 0, p.stderr
+src, pn, pk, fr, em = W + '/src', W + '/pn', W + '/pk', W + '/friend', W + '/empty'; [os.makedirs(x) for x in (pn, fr, em)]
+put(src + '/C/x', 'x'); put(src + '/Tools/own', 'one'); put(src + '/S/Startup-Sequence', 'boot\n'); put(src + '/Libs/version.library', b'version 45.1 (1.1.2005)')
+cli('SETUP', 'SYS=' + src, 'MACHINE=Src', 'MASTER=' + pn); cli('PUBLISH', 'GROUND', 'YES', 'SYS=' + src)
+open(W + '/pk.cfg', 'w').write('[package]\nname = My Disk\nmaster = %s\nbuild = %s\nclock = ignore\nignore =\n  Tools/own\n' % (pn, pk)); pack()
+DPK, CLK = 211, 212; os.environ['AMIBACKUP_NOW'] = '1978-01-01 00:07'
+gui(q, 'gad OK', 'expect The screen is too small', 'gad OK', gad(PACKAGE), 'expect A disk package', shot('pk_form_200'), gad(208), size='640x200')      # NTSC: Settings has no room
+for size in ('640x256', '640x480'): gui(q, 'gad OK', 'expect This machine', shot('pk_settings_' + size), gad(208), gad(PACKAGE), 'expect A disk package', shot('pk_form_' + size), gad(208), size=size)
+out = gui(q, 'gad OK', 'expect This machine', gad(DPK), 'expect A disk package', gad(207), 'expect Which partition', 'gad OK', 'set 200 ' + fr, gad(207), 'expect Where is the disk package', 'gad OK',
+          'set 203 http://x.y/z/', gad(207), 'expect from the web yet', 'gad OK', 'set 203 ' + pn, gad(207), 'expect There is no disk package in', 'gad OK', 'set 203 ' + fr, gad(207), 'expect itself', 'gad OK',
+          'set 203 ' + pk, gad(207), 'expect installed on the new', gad(DONE), 'expect is ready', 'gad OK', shot('pk_done'))
+assert 'Release 1 of My Disk' in out and 'Wipe' not in out and not os.path.exists(q + '/S') and get(fr + '/C/x') == 'x' and 'Name=My Disk\n' in get(fr + '/S/SetupSync/Machine'), out
+gui(q, 'gad OK', gad(208), gad(PACKAGE), 'set 200 ' + fr, 'set 203 ' + pk, gad(207), 'expect is not empty')
+before = {x: open(os.path.join(d_, x), 'rb').read() for d_, _, fs in os.walk(pk) for x in fs}
+put(src + '/C/x', 'x2', 1700000900); put(src + '/Tools/own', 'two', 1700000900); cli('PUBLISH', 'YES', 'SYS=' + src); pack(); after = {x for d_, _, fs in os.walk(pk) for x in fs}
+out = gui(fr, shot('pk_main'), gad(UPDATE), 'expect This comes from the master', gad(DONE), 'expect revision 2', 'gad OK'); assert grey(out) == {PUBLISH, STARTER, MASTER, STOP} and 'is not set' not in out, out
+assert get(fr + '/C/x') == 'x2' and get(fr + '/Tools/own') == 'one' and {x for d_, _, fs in os.walk(pk) for x in fs} == after
+gui(fr, gad(SETTINGS), 'expect This machine', shot('pk_own_settings'), gad(CLK), gad(207), 'expect settings are saved'); assert 'Clock=Ask' in get(fr + '/S/SetupSync/Machine')
+gui(fr, 'expect is not set', 'gad OK', gad(SETTINGS), gad(CLK), gad(207), 'expect settings are saved'); assert 'Clock=Ignore' in get(fr + '/S/SetupSync/Machine'); gui(fr, gad(UPDATE), 'expect othing to fetch')
+del os.environ['AMIBACKUP_NOW']; gui(fr, gad(ROLL), key(DOWN), gad(DONE), 'expect Rolling back', gad(DONE), 'expect revision 1'); assert get(fr + '/C/x') == 'x'
+print('ok   disk package')
 shutil.rmtree(W)

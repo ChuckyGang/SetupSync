@@ -94,6 +94,22 @@ try:
     for b in [good[:n] for n in range(0, len(good), 9)] + [good[:-1], good.replace(b'package 1', b'package 2'), good.replace(b'Release=2', b'Release=3'), good + b'x']:
         open(W + '/half/Package', 'wb').write(b); assert 'is damaged' in ss('f1', 'UPDATE', 'YES', master='half', ok=(10,)), b
 
+    # The package's ignore list: installed, never changed after that; a new disk still gets the newest one.
+    shutil.copytree(W + '/t', W + '/t2'); shutil.rmtree(W + '/t2/S/SetupSync'); os.makedirs(W + '/nas2'); put('t2/Tools/conf', 'v1'); put('t2/Tools/two', 'two v1'); ss('t2', 'PUBLISH', 'GROUND', 'YES', master='nas2')
+    cfg('c8', master=W + '/nas2', build=W + '/b8', upload='', address='', ignore='\n Tools/conf', clock='ignore', name='Eight'); tool('release', '--yes', cfg='c8'); assert b'Clock=Ignore\nIgnore=Tools/conf\n' in get('b8/Package')
+    def dep(m, ok=0):
+        os.makedirs(W + '/' + m); p = subprocess.run([BIN, 'DEPLOY', 'YES', 'TO=' + W + '/' + m, 'MASTER=' + W + '/b8'], capture_output=True, env=dict(os.environ, AMIBACKUP_NOW='1978-01-01 00:07')); assert p.returncode == ok, p.stdout; return p.stdout.decode()
+    out = dep('g1'); assert 'clock' not in out.lower() and b'Name=Eight\n' in get('g1/S/SetupSync/Machine'), out                # its own name, and nothing about 1978
+    put('t2/Tools/conf', 'v2 longer'); put('t2/Tools/two', 'two v2'); put('t2/C/Dir', 'dir v3'); ss('t2', 'PUBLISH', 'YES', master='nas2'); tool('release', '--yes', cfg='c8')
+    dep('g2'); assert get('g2/Tools/conf') == b'v2 longer' and 'revision 2   Master: revision 2' in ss('g2', 'STATUS', master='b8')
+    # The user changed a file, but its size and date are what they were: it is found all the same, and asked about.
+    s = os.stat(W + '/g1/Tools/two'); open(W + '/g1/Tools/two', 'w').write('MINE!!'); os.utime(W + '/g1/Tools/two', (s.st_atime, s.st_mtime))
+    out = ss('g1', 'UPDATE', 'YES', master='b8', ok=(0, 5)); assert 'conflict   Tools/two' in out and 'Tools/conf' not in out, out
+    assert get('g1/Tools/two') == b'MINE!!' and get('g1/Tools/conf') == b'v1' and get('g1/C/Dir') == b'dir v3'
+    ss('g1', 'UPDATE', 'YES', 'CONFLICT=MASTER', master='b8', ok=(0, 5)); assert get('g1/Tools/two') == b'two v2' and get('g1/Tools/conf') == b'v1'
+    for v in ('IGNORE', 'ASK'): ss('g1', 'SETUP', 'CLOCK=' + v, master='b8'); assert ('Clock=' + v.capitalize()).encode() in get('g1/S/SetupSync/Machine')
+    ss('g1', 'SETUP', 'CLOCK=no', master='b8', ok=(10,)); cfg('c9', clock='maybe'); tool('preview', ok=False, cfg='c9'); cfg('c9', ignore=''.join('\n p%d' % i for i in range(65))); tool('preview', ok=False, cfg='c9')
+
     # Back to an old revision costs no data; the master started over is just another release.
     tool('release', '1', '--yes', '--no-upload'); assert not [x for x in os.listdir(W + '/build/Revs') if x.startswith('r000003-F')] and not has('www/x/Revs/r000003.cat')
     ss('t', 'PUBLISH', 'GROUND', 'YES'); tool('release', '--yes')

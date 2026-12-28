@@ -33,35 +33,46 @@ static BOOL highest(void *ud, const PInfo *pi)
 
 /* A disk package (docs/FORMAT.md) looks like a master, but one only fetches from it.
  * Its file "Package" says which releases there are: a catalog of a later one is not
- * finished.  0 = a normal master, -1 = damaged or cannot be read. */
-LONG ms_package(const char *master)
+ * finished.  p (may be NULL) gets the rest of it, ignore (may be NULL) every path that an
+ * update must not touch.  0 = a normal master, -1 = damaged or cannot be read. */
+LONG ms_package_info(const char *master, PkInfo *p, void (*ignore)(const char *path))
 {
-    char path[AB_PATHLEN], line[40] = "";
+    char path[AB_PATHLEN], *line;
     BFile *b;
-    LONG last = 0, n = 0;
+    LONG last = 0, n = 0, ign = 0;
     ULONG l = 0;
     BOOL end = FALSE, good = TRUE;
+    if (p) memset(p, 0, sizeof(*p));
     ab_join(path, sizeof(path), master, "Package");
     if (!plat_exists(path)) return 0;
-    b = (BFile *)mem_alloc(sizeof(BFile));
+    b = (BFile *)mem_alloc(sizeof(BFile) + PK_LINE);
     if (!b) return -1;
+    line = (char *)(b + 1);
     if (!bf_open(b, path, PF_READ, 1024)) { mem_free(b); return -1; }
     for (;;) {
         char c = (char)bf_g8(b);
         if (b->err) break;
-        if (c != '\n') { if (l + 1 < sizeof(line)) line[l++] = c; continue; }
-        line[l] = 0; l = 0;
+        if (c != '\n') { if (l + 1 < PK_LINE) line[l] = c; l++; continue; }
+        line[l < PK_LINE ? l : PK_LINE - 1] = 0;
         if (!n++) good = !strcmp(line, "SetupSync package 1");
         else if (end) good = FALSE;
         else if (!strcmp(line, "End")) end = TRUE;
-        else if (!memcmp(line, "Release=", 8)) {
+        else if (!ab_strnicmp(line, "Release=", 8)) {
             if ((LONG)strtoul(line + 8, NULL, 10) == last + 1) last++; else good = FALSE;
-        }
+        } else if (!ab_strnicmp(line, "Ignore=", 7)) {              /* never forget one */
+            if (l - 7 >= PK_PATH || l == 7 || ++ign > PK_IGNORES) good = FALSE;
+            else if (ignore) ignore(line + 7);
+        } else if (p && !ab_strnicmp(line, "Name=", 5)) ab_strlcpy(p->name, line + 5, sizeof(p->name));
+        else if (p && !ab_strnicmp(line, "Clock=", 6)) p->noclock = !ab_stricmp(line + 6, "Ignore");
+        l = 0;
     }
     bf_close(b);
     mem_free(b);
-    return good && end && !l && last ? last : -1;
+    if (!good || !end || l || !last) last = -1;
+    if (p) p->last = last;
+    return last;
 }
+LONG ms_package(const char *master) { return ms_package_info(master, NULL, NULL); }
 
 LONG ms_current(const char *master, Report *rep)
 {

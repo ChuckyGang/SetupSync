@@ -118,13 +118,16 @@ The only file that changes is `Package`, text in ISO-8859-1 with one LF per line
     Name=My Disk
     Id=1a2b3c4d
     Address=http://www.example.com/a-long-secret-name/
+    Clock=Ignore
     Ignore=Devs/NetInterfaces
     Release=1 2026-12-28 15:30:00 54321098 First release
     Release=2 2027-01-10 20:00:00 120345 New SysInfo
     End
 
 `Id` is the one in `Revs/Ground`. `Address` may be missing (only given away as an archive).
-`Ignore` may occur any number of times: a path that is installed on a new disk, but that an
+`Clock=Ignore` (may be missing): no questions about a clock that is not set; `Clock=Ignore` or
+`Clock=Ask` in a machine's `Machine` file goes before it.
+`Ignore` may occur up to 64 times, at most 159 characters: a path that is installed on a new disk, but that an
 update never touches. `Release`: number, date, time, bytes of all files of that release,
 comment. A reader skips lines it does not know, and refuses the file if `End` is missing.
 

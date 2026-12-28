@@ -253,9 +253,28 @@ static BOOL ready(Sync *s)
     return FALSE;
 }
 
+/* What changed on the master since the last sync. */
+typedef struct { char **p; LONG n, max; } Doubt;
+static BOOL doubt_fn(void *ud, const Diff *d)
+{
+    Doubt *t = (Doubt *)ud;
+    if (d->there == CH_NONE) return TRUE;
+    if (t->n == t->max) {
+        char **np = (char **)mem_alloc((ULONG)(t->max + 64) * sizeof(char *));
+        if (!np) return FALSE;
+        if (t->p) { memcpy(np, t->p, (ULONG)t->n * sizeof(char *)); mem_free(t->p); }
+        t->p = np; t->max += 64;
+    }
+    if (!(t->p[t->n] = ab_strdup(d->path))) return FALSE;
+    t->n++;
+    return TRUE;
+}
+
 BOOL ss_prepare(Sync *s, BOOL full, ScanStats *st)
 {
     LONG have;
+    Doubt dt;
+    BOOL good;
     if (s->ground && !s->deploy) {
         ss_rules_ground();
         if (!plat_exists(s->master)) { rep_msg(s->rep, RL_ERROR, GS(MSG_CANNOT_FIND_THE_MASTER), s->master); return FALSE; }
@@ -274,7 +293,7 @@ BOOL ss_prepare(Sync *s, BOOL full, ScanStats *st)
     if (s->ground && s->deploy) {
         if (!s->id[0] || !s->cur) { rep_msg(s->rep, RL_ERROR, GS(MSG_THERE_IS_NO_GROUND_INSTALL_ON)); return FALSE; }
         s->latest = s->cur;
-        s->cur = 1;
+        if (!ms_package(s->master)) s->cur = 1;        /* a package has every release whole: the newest at once */
         if (!outs_read(s)) return FALSE;
     }
     if (s->kit) ss_rules_kit();
@@ -299,7 +318,15 @@ BOOL ss_prepare(Sync *s, BOOL full, ScanStats *st)
                 (unsigned long)s->rev, (long)(s->target ? s->latest : s->cur));
         return FALSE;
     }
-    return ss_scan(s->sys, have == 1 ? s->local : NULL, s->scan, s->machine, full, s->starter || s->kit, s->rep, st);
+    memset(&dt, 0, sizeof(dt));
+    /* On a disk from a package a clock that stands still may hide a change: what is about to
+     * be replaced is read, whatever its date says. */
+    if (!full && s->have_state && s->rev != (ULONG)s->cur && ms_package(s->master) > 0)
+        if (!ss_compare(NULL, NULL, s->base, s->cat, FALSE, doubt_fn, &dt, s->rep)) full = TRUE;
+    good = ss_scan(s->sys, have == 1 ? s->local : NULL, s->scan, s->machine, full, s->starter || s->kit, dt.p, dt.n, s->rep, st);
+    while (dt.n) mem_free(dt.p[--dt.n]);
+    if (dt.p) mem_free(dt.p);
+    return good;
 }
 
 /* ---- the new state ------------------------------------------------------------ */

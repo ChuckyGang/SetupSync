@@ -53,6 +53,10 @@ exclude =
 ignore =
 #    Devs/NetInterfaces
 
+# "ignore": SetupSync does not ask about a clock that is not set, for machines without
+# one. The users can change that for themselves.
+clock = ask
+
 # Largest size of a data file, in megabytes.
 split = 8
 """
@@ -311,7 +315,7 @@ class Settings:
             s = c['package']
         except (OSError, UnicodeError, configparser.Error, KeyError) as e:
             raise Stop('Cannot use the settings %s: %s' % (path, e))
-        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'split'}
+        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'clock', 'split'}
         if set(s) - known:
             raise Stop('%s: unknown setting: %s' % (path, ', '.join(sorted(set(s) - known))))
 
@@ -329,6 +333,11 @@ class Settings:
         self.master, self.build = place('master'), place('build')
         self.exclude = [pattern(x) for x in lines('exclude')]
         self.ignore = lines('ignore')
+        if len(self.ignore) > 64 or any(len(x) >= 160 or '\t' in x for x in self.ignore):
+            raise Stop('%s: "ignore" takes at most 64 lines of 159 characters' % path)
+        self.clock = s.get('clock', 'ask').strip().lower()
+        if self.clock not in ('ask', 'ignore'):
+            raise Stop('%s: "clock" must be ask or ignore' % path)
         if not re.fullmatch(r'[^\x00-\x1f/:\\]{1,30}', self.name):
             raise Stop('%s: the name must have 1 to 30 characters, without / : \\' % path)
         if self.address and not re.fullmatch(r'http://[^/\s@]+/\S*', self.address):
@@ -391,6 +400,8 @@ class Package:
         l = ['SetupSync package 1', 'Name=' + cfg.name, 'Id=' + self.id]
         if cfg.address:
             l.append('Address=' + cfg.address)
+        if cfg.clock == 'ignore':
+            l.append('Clock=Ignore')
         l += ['Ignore=' + x for x in cfg.ignore]
         l += [('Release=%d %s %d %s' % r).rstrip() for r in self.revs]
         return '\n'.join(l + ['End', '']).encode('latin-1')
@@ -758,7 +769,7 @@ def release(cfg, a):
         if plan.pkg.render(cfg) == plan.pkg.data:
             print('Nothing is new since release %d.' % plan.pkg.last)
             return
-        print('No file is new since release %d, but the name, the address or the ignore list is.' % plan.pkg.last)
+        print('No file is new since release %d, but the name, the address, the clock or the ignore list is.' % plan.pkg.last)
         if a.command == 'preview' or not (a.yes or ask('Change it in the package?')):
             return
         write_file(plan.pkg.path, plan.pkg.render(cfg))

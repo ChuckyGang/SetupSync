@@ -1,8 +1,7 @@
 # Disk packages
 
 **Being built.** The script works, and SetupSync installs a package and updates from it when it
-is in a directory. Fetching it from a web server is not in the program yet, and neither are the
-name, address and `ignore` list of the package.
+is in a directory. Fetching it from a web server is not in the program yet.
 
 A disk package is a whole bootable disk that you give to others, and that they can keep up to
 date. It goes one way: you publish, they fetch. Your own machines keep using the master as
@@ -42,16 +41,27 @@ Keep the `build` directory and have a backup of it. The next release builds on i
 
 ## Use one
 
-The unpacked archive, or the package on a share, is used like a master: give its directory in
-*New machine* to install it on an empty partition, and *Update* fetches what is new. SetupSync
-sees that it is a package: Publish, Ground and Master are grey, *Roll back* only changes this
-machine, and nothing is ever written to the package.
+**Deploy disk...** installs a package on an empty partition, always its newest release. The
+package is the unpacked archive, or a drawer on a share: the one with the file `Package` in it.
+SetupSync needs no settings for that on the system it is started from. In the Shell:
+
+    SetupSync DEPLOY TO=DH1: MASTER=Share:Packages/MyDisk
+
+On the new disk everything is set up already, and *Update* fetches what is new. Publish, Ground
+and Master are grey there, *Roll back* only changes this machine, and nothing is ever written to
+the package. *Never touch...* and *Create ignore* work as on any other system.
+
+Before a file is replaced it is read, so that a change of the user's own is noticed even if the
+clock of the machine stands still. With `clock = ignore` in the settings of the package,
+SetupSync does not ask about a clock that is not set either; the users can change that in
+*Settings*.
 
 ## The two lists
 
 * `exclude`: never part of the package.
 * `ignore`: installed with the disk, but never changed by an update. Meant for what everybody
-  sets up for himself, such as the network.
+  sets up for himself, such as the network. At most 64 lines. The users have a list of their
+  own beside it.
 
 Paths or patterns like `Tools/Private` or `#?.key`, one per line, indented. In this file a
 comment starts with `#` *and a space*.

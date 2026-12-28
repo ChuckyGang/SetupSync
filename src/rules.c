@@ -239,10 +239,22 @@ static BOOL is_in(const char *w, const char *path)
     return l && !ab_strnicmp(path, w, l) && (!path[l] || path[l] == '/');
 }
 
-/* On this machine's "Never touch" list? */
+/* What the disk package this system came from says an update must not touch. */
+static char pk[PK_IGNORES][PK_PATH];
+static LONG npk;
+static void pk_add(const char *path) { ab_strlcpy(pk[npk++], path, PK_PATH); }
+static BOOL in_pk(const char *path)
+{
+    LONG i;
+    for (i = 0; i < npk; i++) if (is_in(pk[i], path)) return TRUE;
+    return FALSE;
+}
+
+/* On this machine's "Never touch" list, or on its disk package's? */
 BOOL ss_is_never(const char *path)
 {
     LONG i;
+    if (in_pk(path)) return TRUE;
     for (i = 0; i < cur.nnever; i++) if (is_in(cur.never[i], path)) return TRUE;
     return FALSE;
 }
@@ -256,6 +268,7 @@ LONG ss_mode(const char *path)
     if (everything) return MODE_SYNC;
     if (nkp && ss_in_kit(path) >= 0) return grounding || kitting ? MODE_LOCAL : MODE_NEVER;
     for (i = 0; i < cur.nnever; i++) if (is_in(cur.never[i], path)) return grounding ? MODE_LOCAL : MODE_NEVER;
+    if (npk && in_pk(path)) return MODE_NEVER;
     for (i = 0; ss_groups[i].name; i++) {
         if (!ss_groups[i].paths) continue;
         for (k = 0; ss_groups[i].paths[k]; k++)
@@ -268,7 +281,11 @@ LONG ss_mode(const char *path)
 
 void ss_rules(const Machine *m, BOOL all)
 {
-    if (m) cur = *m;
+    if (m) {
+        cur = *m;
+        npk = 0;
+        if (m->master[0]) ms_package_info(m->master, NULL, pk_add);
+    }
     everything = all;
     grounding = kitting = FALSE;
 }
@@ -287,6 +304,13 @@ void mc_init(Machine *m)
 {
     memset(m, 0, sizeof(*m));
     m->share = 1UL << SS_GROUP_ICONS;                 /* icons are synced, settings are not */
+}
+
+BOOL mc_noclock(const Machine *m)
+{
+    PkInfo p;
+    if (!m->master[0] || ms_package_info(m->master, &p, NULL) <= 0) return FALSE;
+    return m->clock ? m->clock == CK_IGNORE : p.noclock;
 }
 
 BOOL mc_setname(Machine *m, const char *name)
@@ -359,6 +383,7 @@ LONG mc_load(Machine *m, const char *data)
             else if (!ab_stricmp(p, "Id")) ab_strlcpy(m->id, v, sizeof(m->id));
             else if (!ab_stricmp(p, "Master")) ab_strlcpy(m->master, v, sizeof(m->master));
             else if (!ab_stricmp(p, "Dates")) m->today = !ab_stricmp(v, "Today");
+            else if (!ab_stricmp(p, "Clock")) m->clock = !ab_stricmp(v, "Ignore") ? CK_IGNORE : CK_ASK;
             else if (!ab_stricmp(p, "Never")) { if (!mc_never(m, v)) { mem_free(text); return -1; } }   /* never forget one */
             else if (!ab_stricmp(p, "Sync") || !ab_stricmp(p, "NoSync")) {
                 LONG g = mc_group(v);
@@ -400,6 +425,7 @@ BOOL mc_save(Machine *m, const char *data)
     put(&b, "Id", m->id);
     put(&b, "Master", m->master);
     put(&b, "Dates", m->today ? "Today" : "Original");
+    if (m->clock) put(&b, "Clock", m->clock == CK_IGNORE ? "Ignore" : "Ask");
     for (i = 0; ss_groups[i].name; i++) put(&b, (m->share & (1UL << i)) ? "Sync" : "NoSync", ss_groups[i].name);
     for (i = 0; i < m->nnever; i++) put(&b, "Never", m->never[i]);
     if (!bf_close(&b)) return FALSE;
