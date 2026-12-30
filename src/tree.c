@@ -930,6 +930,7 @@ static void click(Tree *t, WORD mx, WORD my, ULONG sec, ULONG mic)
     n = t->rows[i];
     row_geom(t, n, &ex, &cx, &nx);
     t->cur = i;
+    t->synced = -1;                                  /* the field gets it, also when it was marked already */
     if (isdir(n) && mx >= ex && mx < cx) {
         open_node(t, n, !(n->flags & TN_OPEN));
         refresh(t, TRUE);
@@ -1259,7 +1260,8 @@ BOOL tree_pick(const TreeEnv *e, const char *title, const char *initial, char *o
         }
         t->roots = sorted(t->roots);
         ab_strlcpy(text, initial, 256);
-        if (text[0]) {
+        if (!text[0]) { if (t->roots) node_path(t->roots, text, 256); }     /* the line that is marked at first */
+        else {
             open_to(t, text);
             rebuild(t);
             for (i = 0; i < t->nrows; i++) { node_path(t->rows[i], t->path, sizeof(t->path)); if (!ab_stricmp(t->path, text)) t->cur = i; }
