@@ -136,6 +136,20 @@ behind, empty.
 `SetupSync HELP` in a Shell lists the commands: everything can be done there as well.
 `SetupSync UNDO` takes back the last thing SetupSync did on this machine.
 
+## The revision in a script
+
+Each synced system has its revision in the variable `SetupSyncRevision`: a plain number, set by
+Publish, Update, New machine, Deploy disk and Roll back. On a disk package it is the number of the
+release. It is a file in `Prefs/Env-Archive` (`ENVARC:`), so it is there after every start, and it
+is never synced itself. A system that was never synced does not have it.
+
+    If EXISTS ENV:SetupSyncRevision
+      Echo "This is revision $SetupSyncRevision"
+      If $SetupSyncRevision GE 12 VAL
+        Echo "12 or newer"
+      EndIf
+    EndIf
+
 ## Disk packages
 
 A disk package is a whole bootable disk that somebody gives to others, over the web or as an

@@ -18,6 +18,7 @@ written from this document.
     SYS:S/SetupSync/Scan.cat        this machine now; made again every time
     SYS:S/SetupSync/State/000007.base    the master at this machine's last sync
     SYS:S/SetupSync/State/000007.local   this machine at its last sync
+    SYS:Prefs/Env-Archive/SetupSyncRevision   the revision as text, for scripts; only a copy
     SYS:S/SetupSync/Undo/000003/    one update: Stage/, Old/, base and local
                                        .new and .old, and Plan, Done or Undoing
 

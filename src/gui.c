@@ -1130,6 +1130,7 @@ static void offer_wipe(struct Gui *g)
         load_system(g);
         return;
     }
+    ss_revvar(g->sys, data);                             /* never synced now */
     rep_msg(&g->rep, RL_INFO, GS(MSG_THE_SETTINGS_ARE_WIPED), g->sys);
     begin(g);
 }

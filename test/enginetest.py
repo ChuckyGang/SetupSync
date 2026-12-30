@@ -178,7 +178,11 @@ def t_random():
         want = {(c, p) for c, p in want if p not in dirs}; assert got == want, (i, sorted(got ^ want))
 
 # ---- publish, update, undo
-def snap(top):
+def staterev(top):
+    d = top + '/S/SetupSync/State'; b = sorted(x for x in (os.listdir(d) if os.path.isdir(d) else []) if x.endswith('.base'))
+    return str(ssformat.catalog(d + '/' + b[-1])[0]['rev']) if b else None
+
+def snap(top, rev=True):
     """Everything in a tree but the program's own data and what is never synced."""
     out = {}
     for d, ds, fs in os.walk(top):
@@ -186,6 +190,7 @@ def snap(top):
         for n in ds + fs:
             p = os.path.join(d, n); r = os.path.relpath(p, top)
             if n in ('Disk.info', 'IconSwapGlow.undo1'): continue
+            if n == 'SetupSyncRevision': assert not rev or open(p).read() == staterev(top), ('SetupSyncRevision', open(p).read(), staterev(top)); continue
             if os.path.islink(p): out[r] = ('link', os.readlink(p)); continue
             def x(k):
                 try: return os.getxattr(p, 'user.amiga.' + k)
@@ -406,7 +411,7 @@ def t_ground_all():
     """Really all files, and those already on the empty partition are replaced."""
     odd = {'Disk.info': 'icon', '.backdrop': ':C/Dir', 'Trashcan/old': 'junk', 'Trashcan.info': 'ti', 'T/temp': 'x', 'Tools/IconSwapGlow.undo1': 'x', 'Never/x': 'n', 'S/Startup-Sequence': 'boot', 'Devs/DOSDrivers/CD0': 'cd'}
     e = Env('groundall', lambda a: (starter(a), [put(a + '/' + k, v) for k, v in odd.items()])); e.run('SETUP', 'NEVER=Never'); e.run('PUBLISH', 'GROUND', 'YES')
-    def tree(m): return {os.path.relpath(os.path.join(d, n), m): open(os.path.join(d, n), 'rb').read() if os.path.isfile(os.path.join(d, n)) else None for d, ds, fs in os.walk(m) for n in ds + fs if '/S/SetupSync' not in os.path.join(d, n)}
+    def tree(m): return {os.path.relpath(os.path.join(d, n), m): open(os.path.join(d, n), 'rb').read() if os.path.isfile(os.path.join(d, n)) else None for d, ds, fs in os.walk(m) for n in ds + fs if '/S/SetupSync' not in os.path.join(d, n) and n != 'SetupSyncRevision'}
     want = tree(e.a); r = {x['path'] for x in ssformat.catalog(e.master + '/Revs/r000001.cat')[1]}; assert not set(want) - r, set(want) - r
     for name, args in (('n1', ()), ('n2', ('GROUND',))):
         n = e.root + '/' + name; put(n + '/Disk.info', 'plain icon', t=MT + 7); put(n + '/Trashcan.info', 'plain', t=MT + 7); put(n + '/.backdrop', '', t=MT + 7); os.makedirs(n + '/Trashcan')
@@ -429,7 +434,7 @@ def t_highbits():
 
 def g_check(e, old, new, out):
     """Afterwards the master is the old one or the new one, never half."""
-    e.run('UNLOCK', ok=(0, 5)); assert sorted(os.listdir(e.master + '/Revs'))[-1] in ('r000001.txt', 'r000002.txt'), os.listdir(e.master + '/Revs'); e.run('VERIFY'); same(snap(e.a), old)
+    e.run('UNLOCK', ok=(0, 5)); assert sorted(os.listdir(e.master + '/Revs'))[-1] in ('r000001.txt', 'r000002.txt'), os.listdir(e.master + '/Revs'); e.run('VERIFY'); same(snap(e.a, rev=False), old)      # the variable is put right by the next command
     assert not os.path.exists(e.master + '/Revs.old'); g = os.path.exists(e.master + '/Revs/Ground'); assert g != os.path.exists(e.master + '/Revs/r000002.cat')
     e.run('UPDATE', 'YES', 'CONFLICT=MINE', ok=(0, 5)); same(snap(e.a), old); e.run('PUBLISH', 'GROUND', 'YES', ok=(0, 5)); e.run('VERIFY'); assert e.status()[0] == []
 def g_fill(a): fill(a); starter(a)
@@ -735,7 +740,7 @@ def t_moved():
 def t_dates_today():
     """DATES=TODAY: all that is written gets one new date, on a new machine and later; nothing looks changed by it."""
     e = kit_env('dtoday'); put(e.a + '/New/In/y', 'y'); e.run('PUBLISH', 'YES'); now = {'AMIBACKUP_NOW': '2027-03-04 05:06'}
-    def all_dates(m): return {os.path.relpath(os.path.join(d, x), m): int(os.stat(os.path.join(d, x)).st_mtime) for d, ds, fs in os.walk(m) for x in ds + fs if 'S/SetupSync' not in os.path.join(d, x)}
+    def all_dates(m): return {os.path.relpath(os.path.join(d, x), m): int(os.stat(os.path.join(d, x)).st_mtime) for d, ds, fs in os.walk(m) for x in ds + fs if 'S/SetupSync' not in os.path.join(d, x) and x != 'SetupSyncRevision'}
     o = ground_dep(e, 'o'); n = e.root + '/n'; os.makedirs(n)
     p = subprocess.run([BIN, 'DEPLOY', 'YES', 'TO=' + n, 'MASTER=' + e.master, 'MACHINE=n', 'DATES=TODAY'], capture_output=True, env={**os.environ, **now}); assert p.returncode == 0, p.stdout
     t = all_dates(n); day = t['New/In/y']; assert day > max(all_dates(o)['New/In/y'], MT) and set(t.values()) == {day} and set(t) == set(all_dates(o)), t
@@ -834,6 +839,18 @@ def ignore_sweep(name, knob):
     print('      %s IGNORE: %d points' % (knob, total))
 def t_z_crash_ignore(): ignore_sweep('zci', 'SS_CRASH')
 def t_z_fail_ignore(): ignore_sweep('zfi', 'SS_FAIL')
+
+def t_revvar():
+    e = Env('revvar', lambda a: os.makedirs(a + '/Prefs/Env-Archive')); V = '/Prefs/Env-Archive/SetupSyncRevision'
+    rev = lambda m: open(m + V).read() if os.path.exists(m + V) else None
+    e.first(); assert rev(e.a) == '1'
+    os.remove(e.b + V); st = e.status(e.b); assert rev(e.b) == '1', (rev(e.b), st)       # synced by an older version
+    put(e.a + '/C/New', 'n'); e.run('PUBLISH', 'YES'); assert rev(e.a) == '2' and rev(e.b) == '1'
+    assert not [r for r in ssformat.catalog(e.master + '/Revs/r000002.cat')[1] if 'SetupSyncRevision' in r['path']]
+    e.run('UPDATE', 'YES', m=e.b); assert rev(e.b) == '2'
+    e.run('UNDO', m=e.b); assert rev(e.b) == '1'
+    e.run('UPDATE', 'YES', m=e.b); e.run('ROLLBACK=1', 'YES', m=e.b); assert rev(e.b) == '1', rev(e.b)
+    assert e.status()[0] == [], e.status()
 
 def main():
     k = sys.argv[2] if len(sys.argv) > 2 else ''

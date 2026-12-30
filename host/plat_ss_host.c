@@ -11,3 +11,4 @@ BOOL plat_ask(const char *prompt, char *buf, LONG size)
     ab_trim(buf);
     return TRUE;
 }
+void plat_envvar(const char *sys, const char *name, const char *text) { (void)sys; (void)name; (void)text; }

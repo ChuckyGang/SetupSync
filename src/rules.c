@@ -13,7 +13,7 @@
 #include "locale_support.h"
 
 static const char *const always[] = {
-    SS_DATADIR, SS_OLDDATA, "T", "Trashcan", "Trashcan.info", "Disk.info", ".backdrop", "#?/IconSwapGlow.undo#?", "IconSwapGlow.undo#?", NULL
+    SS_DATADIR, SS_OLDDATA, SS_VARDIR "/" SS_REVVAR, "T", "Trashcan", "Trashcan.info", "Disk.info", ".backdrop", "#?/IconSwapGlow.undo#?", "IconSwapGlow.undo#?", NULL
 };
 
 /* Paths, or patterns on the whole path. */

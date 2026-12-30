@@ -169,6 +169,41 @@ BOOL st_install(const char *data, const char *base, const char *local, const cha
     return ok || base != NULL;
 }
 
+/* $SetupSyncRevision, for scripts.  Only a copy: what goes wrong here changes
+ * nothing, and ss_prepare() puts it right the next time. */
+void ss_revvar(const char *sys, const char *data)
+{
+    char *t = (char *)mem_alloc(3 * AB_PATHLEN), *base = t + AB_PATHLEN, *local = base + AB_PATHLEN;
+    char text[16], old[16];
+    ULONG rev = 0;
+    LONG have, n = 0;
+    Nums nums;
+    PInfo pi;                                           /* the drawer: it keeps its date */
+    PFile *f;
+    if (!t) return;
+    if (!numbers(data, t, &nums)) goto out;
+    have = nums.base ? st_find(data, base, local, AB_PATHLEN, NULL) : 0;
+    if (have < 0 || (have && !ss_revof(base, &rev, NULL))) goto out;
+    snprintf(text, sizeof(text), "%lu", (unsigned long)rev);
+    ab_join(t, AB_PATHLEN, sys, SS_VARDIR);
+    if (!plat_examine(t, &pi) || pi.type != REC_DIR) goto out;      /* not a drawer to make: it would be synced */
+    ab_join(t, AB_PATHLEN, sys, SS_VARDIR "/" SS_REVVAR);
+    if (!have) {
+        if (!plat_exists(t) || !plat_delete(t)) pi.type = 0;
+    } else {
+        if (plat_exists(t) && (f = pf_open(t, PF_READ))) { n = pf_read(f, old, sizeof(old)); pf_close(f); }
+        if (n == (LONG)strlen(text) && !memcmp(old, text, n)) pi.type = 0;
+        else if ((f = pf_open(t, PF_WRITE))) { pf_write(f, text, strlen(text)); pf_close(f); }
+    }
+    if (pi.type) {
+        ab_join(t, AB_PATHLEN, sys, SS_VARDIR);
+        plat_setmeta(t, pi.prot, pi.comment, &pi.date, pi.uid, pi.gid);
+    }
+    plat_envvar(sys, SS_REVVAR, have ? text : NULL);
+out:
+    mem_free(t);
+}
+
 BOOL ss_clock(char *text)
 {
     ABDate now;

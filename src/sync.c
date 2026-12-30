@@ -311,6 +311,7 @@ BOOL ss_prepare(Sync *s, BOOL full, ScanStats *st)
     ms_catpath(s->master, (ULONG)s->cur, s->cat, AB_PATHLEN);
     have = st_find(s->data, s->base, s->local, AB_PATHLEN, s->rep);
     if (have < 0) return FALSE;
+    if (have) ss_revvar(s->sys, s->data);               /* synced before there was one, or a crash */
     s->have_state = have == 1;
     s->rev = 0;
     if (s->have_state) {
@@ -624,6 +625,7 @@ BOOL ss_publish(Sync *s, const Pick *p)
         if (s->ground) rep_msg(s->rep, RL_INFO, GS(MSG_THE_GROUND_INSTALL_IS_ON_THE), (unsigned long)n);
         else rep_msg(s->rep, RL_INFO, GS(MSG_PUBLISHED_REVISION_CHANGES), (unsigned long)rev, (unsigned long)n);
         ok = st_install(s->data, nb, nl, nt, s->rep);            /* if not: the next Update finds all equal */
+        ss_revvar(s->sys, s->data);
     } else ms_clean(s->master, rev);
 out:
     if (b) build_free(b);
@@ -866,6 +868,7 @@ BOOL ss_update(Sync *s, const Pick *p, LONG *failed)
         ab_join(x, AB_PATHLEN, dir, "base.new");
         ab_join(y, AB_PATHLEN, dir, "local.new");
         ok = st_install(s->data, x, y, z, s->rep);
+        ss_revvar(s->sys, s->data);
         if (ok) rep_msg(s->rep, RL_INFO, GS(MSG_NOTHING_TO_CHANGE_THIS_MACHINE), (long)s->cur);
         goto out;
     }

@@ -143,7 +143,7 @@ Which one counts, strongest first:
 4. Shared rules, kept on the master
 5. Built in: `ask` for the rest of `Prefs/Env-Archive`, `S` and `WBStartup`;
    always `local` for `T`, `Trashcan`, `Disk.info`, `.backdrop`,
-   `IconSwapGlow.undo#?` and SetupSync's own files; `sync` for everything else
+   `IconSwapGlow.undo#?`, `ENVARC:SetupSyncRevision` and SetupSync's own files; `sync` for everything else
 
 Within a level the longest path wins, and a path wins over a pattern.
 

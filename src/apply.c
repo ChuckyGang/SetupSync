@@ -420,6 +420,7 @@ BOOL un_run(const char *sys, const char *data, const char *dir, Report *rep, LON
     /* a startup file that could not be written: as before, what did go in is recognized next time */
     ab_join(text, AB_PATHLEN, dir, lines ? "text.new" : "text.old");
     if (!st_install(data, base, local, text, rep)) goto out;
+    ss_revvar(sys, data);
     pl_close(&r->p);
     ok = rename_plan(dir, "Plan", "Done");
     *failed = (LONG)nbad;
@@ -525,6 +526,7 @@ BOOL un_undo(const char *sys, const char *data, const char *dir, BOOL force, Rep
     ab_join(local, AB_PATHLEN, dir, "local.old");
     ab_join(text, AB_PATHLEN, dir, "text.old");
     if (!st_install(data, plat_exists(base) ? base : NULL, local, text, rep)) goto out;
+    ss_revvar(sys, data);
     if (left) {
         rename_plan(dir, "Undoing", "Done");
         rep_msg(rep, RL_WARN, GS(MSG_WERE_LEFT_AS_THEY_ARE), (unsigned long)left);

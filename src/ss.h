@@ -269,6 +269,10 @@ void  hold_free(Hold *h);
 #define SS_UNDODIR   "Undo"
 #define SS_DATADIR   "S/SetupSync"      /* below SYS: */
 #define SS_OLDDATA   "SetupSync-Data"   /* where it was until 26.12.2026, and the drawer inside a master */
+/* The revision of a system, as a variable that scripts can read. */
+#define SS_VARDIR    "Prefs/Env-Archive"
+#define SS_REVVAR    "SetupSyncRevision"
+void  ss_revvar(const char *sys, const char *data);      /* make it what the state says */
 /* 1 = found (paths filled in), 0 = never synced, -1 = damaged */
 LONG  st_find(const char *data, char *base, char *local, ULONG size, Report *rep);
 /* Make copies of these two the state; NULL, NULL = never synced. */
@@ -446,6 +450,8 @@ BOOL  un_run(const char *sys, const char *data, const char *dir, Report *rep, LO
 BOOL  un_undo(const char *sys, const char *data, const char *dir, BOOL force, Report *rep);
 
 /* ---- plat_ss: what plat.h does not have ----------------------------------- */
+/* Sets a variable in ENV: too, if sys is the system that is running; text NULL = removes it. */
+void  plat_envvar(const char *sys, const char *name, const char *text);
 /* Ask on the console; FALSE when there is nobody to ask. */
 BOOL  plat_ask(const char *prompt, char *buf, LONG size);
 
