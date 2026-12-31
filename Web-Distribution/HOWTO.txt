@@ -124,6 +124,11 @@ Write your own names instead of these:
 
     and New secret name adds the same name to both.
 
+    "Login to check it" is name:password. With it, every upload is
+    checked over the web. Make a login only for that:
+
+    sudo htpasswd /etc/apache2/disks.users check
+
  7. After the first release, test the login on this computer, with
     the whole web address of the project:
 

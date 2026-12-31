@@ -19,6 +19,7 @@ class Real(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'; mode = ''; users = None; log = []; cut = [0]; conns = [0]
     def setup(self): super().setup(); self.conns[0] += 1
     def log_message(self, *a): pass
+    def do_HEAD(self): self.do_GET()
     def do_GET(self):
         p = self.path.split('/')[1:]; bad = {'moved': 301, 'login': 401, 'broken': 500}.get(p[0]); rng = self.headers.get('Range'); self.log.append((self.path, rng))
         f = os.path.join(W, *p)
@@ -31,6 +32,7 @@ class Real(http.server.BaseHTTPRequestHandler):
         else: self.send_response(200)
         assert a < n, (self.path, rng, n)
         self.send_header('Content-Length', str(b - a)); keep = m not in ('norange', 'close'); self.send_header('Connection', 'Keep-Alive' if keep else 'close'); self.end_headers(); d = d[a:b]
+        if self.command == 'HEAD': return
         if m == 'cut' and len(d) > 700 and self.cut[0] < 40: self.cut[0] += 1; self.wfile.write(d[:len(d) // 2]); self.close_connection = True; return      # breaks halfway
         if m == 'dead' and '-F.' in self.path: self.close_connection = True; return
         if m == 'flip' and '-F.' in self.path: d = d[:-30] + bytes([d[-30] ^ 1]) + d[-29:]
@@ -231,6 +233,11 @@ try:
     for a, say in (('nothing/', '404'), ('moved/', '301'), ('login/', 'asks for a login')):
         open(W + '/c7', 'w').write(old.replace('/./x/', '/' + a)); out = tool('release', '--yes', cfg='c7', ok=a == 'login/'); assert say in out, out
     assert 'all ' in tool('release', '--yes')
+    # The server wants a login: checked with the one in the settings, which goes nowhere else.
+    Real.users = ('chk:p:w \xe9',); Real.mode = ''; lg = old.replace(URL + './x/', RURL + 'www/x/'); assert lg != old
+    for l, say, ok in (('', 'asks for a login', True), ('chk:p:w \xe9', 'Checked: all ', True), ('chk:bad1', 'does not accept', False), ('nocolon9', 'name:password', False), ('chk:\u0141', 'ISO-8859-1', False)):
+        open(W + '/c7', 'w', encoding='utf-8').write(lg + 'login = ' + l + '\n'); out = tool(*(('upload',) if l else ('release', '--yes')), ok=ok, cfg='c7'); assert say in out and (not l or l not in out), out
+    assert not [x for t in ('www/x', 'build') for x, d in files(t, ('-',)).items() if b'chk:' in d]; Real.users = None; tool('release', '--yes')
     # The archive.
     tool('lha', W + '/d.lha')
     if shutil.which('lha'):

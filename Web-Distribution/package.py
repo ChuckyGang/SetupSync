@@ -23,7 +23,7 @@ Needs Python 3.8, and rsync for uploading. The web server needs nothing but the
 files and SSH with rsync. See README.md; the files of a package are described in
 docs/FORMAT.md of SetupSync. publish.py is a window for this.
 """
-import argparse, configparser, datetime, difflib, os, re, secrets, shutil, struct, subprocess, sys, tempfile, urllib.error, urllib.request, zlib
+import argparse, base64, configparser, datetime, difflib, os, re, secrets, shutil, struct, subprocess, sys, tempfile, urllib.error, urllib.request, zlib
 
 EXAMPLE = """\
 # Settings of one disk package, for package.py of SetupSync.
@@ -46,6 +46,11 @@ address = http://www.example.com/disks/a-long-secret-name/
 
 # Where rsync puts it: user@host:/directory, or a directory on this computer.
 upload = user@www.example.com:/var/www/html/disks/a-long-secret-name
+
+# Only if the web server asks for a login: name:password, to check after an upload that
+# the users can fetch it. It is used for nothing else and is not in the package. It is
+# readable here, so make a login of its own for it, and keep others out of this file.
+login =
 
 # SetupSync for the Amiga, for "starter". Empty: the one beside package.py.
 program =
@@ -329,7 +334,7 @@ class Settings:
             s = c['package']
         except (OSError, UnicodeError, configparser.Error, KeyError) as e:
             raise Stop('Cannot use the settings %s: %s' % (path, e))
-        known = {'name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'skip', 'clock', 'split', 'program'}
+        known = {'name', 'master', 'build', 'address', 'upload', 'login', 'exclude', 'ignore', 'skip', 'clock', 'split', 'program'}
         if set(s) - known:
             raise Stop('%s: unknown setting: %s' % (path, ', '.join(sorted(set(s) - known))))
 
@@ -344,6 +349,9 @@ class Settings:
         self.name = s.get('name', '').strip()
         self.address = s.get('address', '').strip()
         self.upload = s.get('upload', '').strip()
+        self.login = s.get('login', '').strip()
+        if self.login and not re.fullmatch(r'[^:\x00-\x1f]+:[^\x00-\x1f]+', self.login):
+            raise Stop('%s: "login" must be like name:password' % path)
         self.master, self.build = place('master'), place('build')
         self.program = os.path.abspath(os.path.expanduser(s.get('program', '').strip() or next(
             (x for x in (os.path.join(HERE, 'SetupSync'), os.path.join(HERE, '..', 'out', 'SetupSync')) if os.path.isfile(x)), os.path.join(HERE, 'SetupSync'))))
@@ -371,7 +379,7 @@ class Settings:
         if len(self.address) > 250:
             raise Stop('%s: the address is too long' % path)
         try:
-            '\n'.join([self.name, self.address] + self.ignore).encode('latin-1')
+            '\n'.join([self.name, self.address, self.login] + self.ignore).encode('latin-1')
         except UnicodeError:
             raise Stop('%s: the Amiga only knows characters of ISO-8859-1' % path)
         try:
@@ -741,18 +749,24 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def check_web(cfg, files):
     """Can the users really fetch it?"""
     web = urllib.request.build_opener(NoRedirect)
+    head = {'Cache-Control': 'no-cache'}
+    if cfg.login:
+        head['Authorization'] = 'Basic ' + base64.b64encode(cfg.login.encode('latin-1')).decode()
     try:
         for x in files:
             what = x
-            r = urllib.request.Request(cfg.address + x, method='GET' if x == 'Package' else 'HEAD', headers={'Cache-Control': 'no-cache'})
+            r = urllib.request.Request(cfg.address + x, method='GET' if x == 'Package' else 'HEAD', headers=head)
             with web.open(r, timeout=30) as f:
                 with open(os.path.join(cfg.build, x), 'rb') as mine:
                     good = f.read() == mine.read() if x == 'Package' else f.headers.get('Content-Length') == str(os.path.getsize(mine.name))
                 if not good:
                     raise Stop('Uploaded, but %s%s is not the file that was sent. Is "address" the same place as "upload"?' % (cfg.address, x))
     except urllib.error.HTTPError as e:
+        if e.code == 401 and cfg.login:
+            raise Stop('Uploaded, but not checked over the web: the server does not accept the "login" in the settings.')
         if e.code == 401:
-            print('NOTE: the server asks for a login, so this could not be checked over the web.')
+            print('NOTE: the server asks for a login, so this could not be checked over the web.\n'
+                  'With a "login" in the settings it can be.')
             return
         raise Stop('Uploaded, but the users cannot fetch %s%s: %s %s' % (cfg.address, what, e.code, e.reason))
     except OSError as e:

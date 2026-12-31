@@ -141,13 +141,17 @@ Is **Ground...** grey? Then this master has a ground install already: look at th
 | Make the package in | a new directory of its own. **Keep it and have a backup of it:** the next release builds on it |
 | Web address | `http://www.example.com/disks/a-long-secret-name/` |
 | Upload with rsync to | `me@www.example.com:/var/www/html/disks/a-long-secret-name`, or a directory on this computer |
+| Login to check it | only if the server asks for a login (step 2): `name:password`. Else leave it empty |
 
 Write your own server and the directory of step 1 in the last two, both without the secret name,
 and then press **New secret name**: it puts the same random name at the end of both. The two must
 be the same place: the address as the web sees it, the directory as the server has it. It is the first lock: who does not know it cannot find the disk.
 
 The lists below are explained under *The lists*. Keep the settings file to yourself: it holds the
-address. There is no password in it.
+address, and the login if you gave one, readable. Make a login of its own for the check
+(`sudo htpasswd /etc/apache2/disks.users check`), not one you use elsewhere. It is not in the
+package or the archive for new users. The window makes the settings file readable for you only; if
+you made it by hand: `chmod 600 mydisk.cfg`.
 
 **Project > Icon on the desktop** makes an icon that opens this project directly. If your desktop
 asks, choose *Allow launching* or *Trust*. If you move the scripts, make the icon again.
@@ -166,8 +170,9 @@ asks, choose *Allow launching* or *Trust*. If you move the scripts, make the ico
 leaves it out. If an upload fails, the users still have the old release;
 **Package > Upload again** sends the rest.
 
-With a login on the server the window says that the upload could not be checked over the web.
-That is normal.
+After an upload it is checked that the users can fetch everything. With a login on the server that
+needs *Login to check it* in the settings (`login = name:password` in the file). Without it the
+window says that the upload could not be checked over the web; the upload itself is fine.
 
 ## 6. Try it
 

@@ -106,7 +106,8 @@ class Form:
             ('master', 'Master (it is only read)', 'dir'),
             ('build', 'Make the package in', 'dir'),
             ('address', 'Web address for the users', 'secret'),
-            ('upload', 'Upload with rsync to', ''))
+            ('upload', 'Upload with rsync to', ''),
+            ('login', 'Login to check it (name:password)', 'hidden'))
 
     def __init__(self, app, path):
         self.app, self.path = app, path
@@ -127,7 +128,7 @@ class Form:
         for y, (key, label, extra) in enumerate(self.ROWS):
             ttk.Label(box, text=label).grid(row=y, column=0, sticky='w', padx=(0, 8), pady=3)
             self.v[key] = tk.StringVar(value=now[key])
-            ttk.Entry(box, textvariable=self.v[key], width=62).grid(row=y, column=1, sticky='ew')
+            ttk.Entry(box, textvariable=self.v[key], width=62, show='*' if extra == 'hidden' else '').grid(row=y, column=1, sticky='ew')
             if extra == 'dir':
                 ttk.Button(box, text='Pick...', command=lambda k=key: self.pick(k)).grid(row=y, column=2, padx=(6, 0))
             elif extra == 'secret':
@@ -164,7 +165,7 @@ class Form:
             s = c['package']
         except (configparser.Error, KeyError):
             s = {}
-        now = {k: s.get(k, '').strip() for k in ('name', 'master', 'build', 'address', 'upload', 'exclude', 'ignore', 'skip', 'clock')}
+        now = {k: s.get(k, '').strip() for k in ('name', 'master', 'build', 'address', 'upload', 'login', 'exclude', 'ignore', 'skip', 'clock')}
         if self.new:
             now.update(master='', build='~/packages/' + os.path.splitext(os.path.basename(self.path))[0], name='')
         return now
